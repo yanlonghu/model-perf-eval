@@ -5,7 +5,7 @@ from functools import lru_cache
 import math
 from typing import Optional
 
-from .topology import ep_phase_floor_us
+from .topology import STANDARD_EP64_US, SUPERNODE_EP64_US, ep_phase_floor_us
 
 
 @dataclass(frozen=True)
@@ -55,13 +55,14 @@ class Hardware:
 W8 = 1 + 4 / 16384  # FP8/INT8 data plus one FP32 scale per 128×128 tile
 HARDWARE = {
     "GB300": Hardware(
-        279, 8, 2500, 15000, 5000, 5000, 0.5 + 1 / 32, "MXFP4", 900, 100, 72, 30, 1
+        279, 8, 2500, 15000, 5000, 5000, 0.5 + 1 / 32, "MXFP4", 900, 100, 72, 30, 1,
+        ep64_phase_floor_us=SUPERNODE_EP64_US,
     ),
-    "H200": Hardware(141, 4.8, 989.5, 1979, 1979, 1979, W8, "FP8", 450, 50, 8, 30, 1, ep64_phase_floor_us=100),
-    "H20": Hardware(96, 4, 148, 296, 296, 296, W8, "FP8", 450, 50, 8, 30, 1, ep64_phase_floor_us=100),
-    "950DT": Hardware(96, 4, 425, 850, 850, 850, W8, "FP8", 1008, 100, 8, 30, 1),
+    "H200": Hardware(141, 4.8, 989.5, 1979, 1979, 1979, W8, "FP8", 450, 50, 8, 30, 1, ep64_phase_floor_us=STANDARD_EP64_US),
+    "H20": Hardware(96, 4, 148, 296, 296, 296, W8, "FP8", 450, 50, 8, 30, 1, ep64_phase_floor_us=STANDARD_EP64_US),
+    "950DT": Hardware(96, 4, 425, 850, 850, 850, W8, "FP8", 1008, 100, 1024, 30, 1, ep64_phase_floor_us=SUPERNODE_EP64_US),
     "910C": Hardware(64, 1.6, 280, 560, 560, 560, W8, "INT8", 196, 25, 64, 40, 2),
-    "910B": Hardware(64, 1.6, 320, 640, 640, 640, W8, "INT8", 196, 25, 8, 40, 1, ep64_phase_floor_us=100),
+    "910B": Hardware(64, 1.6, 320, 640, 640, 640, W8, "INT8", 196, 25, 8, 40, 1, ep64_phase_floor_us=STANDARD_EP64_US),
 }
 
 

@@ -220,7 +220,10 @@ function showPerformance(r,doc){
   const specText=decode?(cfg.speculation==='none'?'关闭投机':strategy+' · 接收概率 '+fmt(cfg.acceptance*100)+'% · '+cfg.draft_steps+' 步'):'冷输入';
   $('condition').textContent=['理论预测',fieldLabel(metadata.models,cfg.model),cfg.cards+' × '+cfg.hardware,fmt(cfg.context_tokens)+' token',specText].join('  ·  ');
   $('condition').hidden=false;
-  $('ep-latency-note').hidden=!['910B','H20','H200'].includes(cfg.hardware);
+  const epNote = $('ep-latency-note'), ep64 = r.summary.ep64_phase_floor_us;
+  epNote.hidden = !(ep64 > 0);
+  epNote.textContent = epNote.hidden ? '' :
+    `每个 MoE 层的 Dispatch 和 Combine 分别计时。按每个副本的 EP 规模，EP64 每次至少 ${ep64} μs，EP128 每次至少 ${2 * ep64} μs。`;
   $('batches').value=cfg.batches.join(', ');
   showRecommendation(r,cfg,decode);
   const rows=r.tables['逐 batch 最优配置'];

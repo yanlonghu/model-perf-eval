@@ -307,10 +307,12 @@ def evaluate(config):
         "候选切分表列出每个 batch 下各 EP/TP 最佳副本数以及可行数。全组超预算时列出该切分最低所需显存。",
         "显存按最忙 rank 与可用预算比较。SLO 使用 ≤ 指定毫秒数。超出目标的可行预测点保留在曲线上。",
     ]
-    if request["hardware"] in ("910B", "H20", "H200"):
+    ep64_us = prediction.HARDWARE[request["hardware"]].ep64_phase_floor_us
+    if ep64_us:
+        summary["ep64_phase_floor_us"] = ep64_us
         notes.append(
-            "跨节点 MoE 仿真假设按每个副本的 EP 规模计算。Dispatch、Combine 各自最低耗时为 "
-            "100 μs × EP / 64，即 EP64 各 100 μs、EP128 各 200 μs；与启动及带宽耗时取较大值。"
+            f"每个副本的 EP 超过 8 时，Dispatch 和 Combine 的单次拓扑下限均为 {ep64_us:g} μs × EP / 64。"
+            f"EP64 各 {ep64_us:g} μs，EP128 各 {ep64_us * 2:g} μs。启动和传输开销可使预测耗时高于下限。"
         )
     notes.extend(sorted(methods))
     profile = PROFILES[request["model"]]

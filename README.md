@@ -20,7 +20,7 @@
 
 卡型包括昇腾 910B、910C、950DT 和 NVIDIA H20、H200、GB200、GB300。结果属于理论预测，硬件系数、缓存格式和实际负载的投机接受率都会影响结果。模型参数、适用的投机策略、硬件假设和公开来源在[预测方法](docs/prediction.md)、[并行切分与成本公式](docs/optimizer.md)、[LongCat](docs/models-longcat.md) 和 [Kimi](docs/models-kimi.md) 中列出。
 
-对 910B、H20 和 H200，每个 MoE 层的 Dispatch 和 Combine 分别计时。按当前仿真假设，每个 EP64 副本两次通信各至少 100 μs，每个 EP128 副本各至少 200 μs。带宽估算高于这个下限时采用带宽估算。
+大 EP 的通信下限按单个模型副本估算。GB200、GB300 和 950DT 超节点在 EP64 时，每层 Dispatch、Combine 各至少 25 μs，在 EP128 时各至少 50 μs。910B、H20、H200 的对应值为 100 μs 和 200 μs。实际估算还计入启动与数据传输耗时，再与下限取较大值。[专家通信公式与部署假设](docs/optimizer.md#大-ep-下的专家通信)
 
 ## 本地运行
 

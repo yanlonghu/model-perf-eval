@@ -57,6 +57,7 @@ LABELS = {
     "hardware": "设备",
     "ep": "专家并行 EP",
     "attention_tp": "Attention TP",
+    "ep64_phase_floor_us": "EP64 单次专家通信拓扑下限（μs）",
     "context_tokens": "上下文 token",
     "accepted_tokens_per_step": "每步接受 token 数",
     "requests_per_card": "每卡并发",
@@ -213,6 +214,8 @@ def render(report):
     sections = []
     for name, rows in report["tables"].items():
         cols = columns(rows)
+        if "每次EP拓扑下限us" in cols:
+            cols = [col for col in cols if col != "每次跨节点EP下限us"]
         if "global_batch" in cols and "batch_per_card" in cols:
             # The legacy batch field is an alias for global_batch in machine exports.
             cols = [col for col in cols if col != "batch"]

@@ -8,6 +8,14 @@ from perf_eval.profile_ops import Ops
 from perf_eval.topology import ep_phase_floor_us
 
 
+# EP64 per-phase assumptions in µs, specified by deployment topology.
+EP64_PHASE_FLOORS = {
+    "910B": 100, "H20": 100, "H200": 100,
+    "GB200": 25, "GB300": 25, "950DT": 25,
+    "910C": 0,
+}
+
+
 class EpTopologyTests(unittest.TestCase):
     def test_phase_floor_scales_with_cross_node_ep(self):
         for ranks, expected in [(1, 0), (8, 0), (16, 25), (32, 50), (64, 100), (96, 150), (128, 200), (256, 400)]:
@@ -15,18 +23,18 @@ class EpTopologyTests(unittest.TestCase):
                 self.assertEqual(ep_phase_floor_us(ranks, 8, 100), expected)
 
     def test_scope_of_hardware_setting(self):
-        for name, hw in prediction.HARDWARE.items():
+        for name, expected in EP64_PHASE_FLOORS.items():
             with self.subTest(name=name):
-                expected = 100 if name in {"910B", "H20", "H200"} else 0
+                hw = prediction.HARDWARE[name]
                 self.assertEqual(hw.ep64_phase_floor_us, expected)
                 self.assertEqual(prediction._ds_hw(name).ep64_phase_floor_us, expected)
 
     def test_floor_and_bandwidth_in_all_three_engines(self):
-        for name in ("910B", "H20", "H200"):
+        for name, anchor_us in EP64_PHASE_FLOORS.items():
             hw = prediction.HARDWARE[name]
             ds_hw = prediction._ds_hw(name)
-            for ep in (1, 8, 16, 32, 64, 128):
-                floor_us = ep_phase_floor_us(ep, 8, 100)
+            for ep in (1, 8, 16, 32, 64, 96, 128, 256):
+                floor_us = 0 if ep <= 8 else anchor_us * ep / 64
                 for size in (1, 10_000_000):
                     with self.subTest(hardware=name, ep=ep, size=size):
                         # DeepSeek's ledger measures µs per launch and accepts bytes per peer.
@@ -35,7 +43,9 @@ class EpTopologyTests(unittest.TestCase):
                         for phase in ("dispatch", "combine"):
                             got_us = ledger.transfer(phase, ep, size, 2)
                             if ep > 1:
-                                self.assertEqual(ledger.communication[-1]["每次跨节点EP下限us"], floor_us)
+                                row = ledger.communication[-1]
+                                self.assertEqual(row["每次EP拓扑下限us"], floor_us)
+                                self.assertEqual(row["每次跨节点EP下限us"], floor_us)
                             base_us = base.transfer(phase, ep, size, 1)
                             self.assertAlmostEqual(got_us, 2 * max(floor_us, base_us))
                         # The GLM kernel uses seconds. Dispatch and combine have distinct payloads.
@@ -49,6 +59,20 @@ class EpTopologyTests(unittest.TestCase):
                         # Kimi and LongCat use milliseconds and routed bytes per sender.
                         base_ms = Ops(no_floor).ep(ep, size)
                         self.assertAlmostEqual(Ops(hw).ep(ep, size), max(floor_us / 1000, base_ms))
+
+    def test_supernode_small_payload_and_link_locality(self):
+        for name, domain in (("GB200", 72), ("GB300", 72), ("950DT", 1024)):
+            hw = prediction._ds_hw(name)
+            self.assertEqual(hw.domain_size, domain)
+            self.assertEqual(prediction.HARDWARE[name].domain_ranks, domain)
+            self.assertEqual(hw.ep_module_floor_us, 0)
+            for ep, expected_us in ((64, 25), (128, 50)):
+                for phase in ("dispatch", "combine"):
+                    with self.subTest(hardware=name, ep=ep, phase=phase):
+                        ledger = theory.Ledger(hw, True)
+                        self.assertAlmostEqual(ledger.transfer(phase, ep, 1, 1), expected_us)
+                        row = ledger.communication[-1]
+                        self.assertEqual(row["域外字节"], max(0, ep - domain))
 
     def test_one_phase_can_be_bandwidth_bound_while_the_other_hits_the_floor(self):
         kernel = Kernel(Model(), prediction.HARDWARE["910B"], Assumptions(ranks=64), Draft(), 1)
@@ -72,12 +96,15 @@ class EpTopologyTests(unittest.TestCase):
                                  ds_base.transfer("AG/RS", tp, 1024, 2, tp=True))
 
     def test_model_point_uses_ep_of_replica(self):
-        request = dict(hardware="H200", cards=128, stage="decode", context_tokens=1024)
+        request = dict(cards=128, stage="decode", context_tokens=1024)
         for model, module in ((prediction.DEEPSEEK, "theory"), ("glm-5.4", "glm_kernel"),
                               ("kimi-k3", "profile_ops"), ("kimi-k3.1-pro", "profile_ops"),
                               ("longcat-2.0", "profile_ops")):
-            with self.subTest(model=model), patch(f"perf_eval.{module}.ep_phase_floor_us",
-                                                  wraps=ep_phase_floor_us) as floor:
-                prediction.model_point(dict(request, model=model), ep_ranks=64, tp=4, replica_batch=64)
-                self.assertTrue(floor.called)
-                self.assertEqual({call.args for call in floor.call_args_list}, {(64, 8, 100)})
+            for name, domain, anchor in (("H200", 8, 100), ("GB200", 72, 25), ("950DT", 1024, 25)):
+                with self.subTest(model=model, hardware=name), patch(
+                    f"perf_eval.{module}.ep_phase_floor_us", wraps=ep_phase_floor_us
+                ) as floor:
+                    prediction.model_point(dict(request, model=model, hardware=name),
+                                           ep_ranks=64, tp=8, replica_batch=64)
+                    self.assertTrue(floor.called)
+                    self.assertEqual({call.args for call in floor.call_args_list}, {(64, domain, anchor)})

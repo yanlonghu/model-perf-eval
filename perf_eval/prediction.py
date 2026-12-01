@@ -10,6 +10,7 @@ from dataclasses import replace
 from functools import lru_cache
 
 from . import theory
+from .topology import SUPERNODE_DEVICES
 from .glm_kernel import HARDWARE as GLM_HARDWARE
 from .glm_kernel import Assumptions, Draft, Kernel, Model, hot_rank_routes as _busy_routes
 from .glm_pd import Prefill, prefill_pool
@@ -79,6 +80,7 @@ def _ds_hw(name):
         h.link_gb_s,
         False,
         ep64_phase_floor_us=h.ep64_phase_floor_us,
+        ep_module_floor_us=0 if name in SUPERNODE_DEVICES else None,
     )
 
 

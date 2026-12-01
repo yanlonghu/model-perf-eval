@@ -7,8 +7,9 @@ path duration separately from the FLOP/byte ledger to preserve overlap.
 from dataclasses import dataclass, replace
 from math import floor, isfinite
 from numbers import Real
+from typing import Optional
 
-from .topology import ep_phase_floor_us
+from .topology import STANDARD_EP64_US, SUPERNODE_EP64_US, ep_phase_floor_us
 
 
 @dataclass(frozen=True)
@@ -31,11 +32,15 @@ class Hardware:
     tp_large_efficiency: float = 0.60
     tp_threshold_bytes: int = 1_000_000
     ep64_phase_floor_us: float = 0.0
+    ep_module_floor_us: Optional[float] = None  # None inherits the general module floor.
 
 
 HARDWARE = {
-    "910B": Hardware(640, 320, 1600, 196, 25, 8, 40, 64, 28, True, ep64_phase_floor_us=100),
-    "GB200": Hardware(5000, 2500, 8000, 900, 50, 72, 30, 186, 900, False),
+    "910B": Hardware(640, 320, 1600, 196, 25, 8, 40, 64, 28, True, ep64_phase_floor_us=STANDARD_EP64_US),
+    "GB200": Hardware(
+        5000, 2500, 8000, 900, 50, 72, 30, 186, 900, False,
+        ep64_phase_floor_us=SUPERNODE_EP64_US, ep_module_floor_us=0,
+    ),
 }
 D, I, V = 5120, 2304, 129280
 EXPERT_PARAMS = 3 * D * I
@@ -71,7 +76,7 @@ def _hardware(config):
     for key, value in overrides.items():
         if key not in base.__dataclass_fields__ or key == "tp_link_per_peer":
             raise ValueError(f"未知或固定拓扑字段 {key}")
-        if key in ("compute_io_overlap", "tp_startup_us", "module_floor_us", "ep64_phase_floor_us"):
+        if key in ("compute_io_overlap", "tp_startup_us", "module_floor_us", "ep64_phase_floor_us", "ep_module_floor_us"):
             _number(value, key, maximum=1 if key == "compute_io_overlap" else None)
         elif "efficiency" in key:
             _number(value, key, minimum=1e-15, maximum=1)
@@ -153,7 +158,8 @@ class Ledger:
         phase_floor = 0.0
         if not tp:
             phase_floor = ep_phase_floor_us(participants, h.domain_size, h.ep64_phase_floor_us)
-            op_us = max(h.module_floor_us, phase_floor, op_us)
+            base_floor = h.module_floor_us if h.ep_module_floor_us is None else h.ep_module_floor_us
+            op_us = max(base_floor, phase_floor, op_us)
         if self.record:
             self.communication.append(
                 {
@@ -168,7 +174,8 @@ class Ledger:
                     "域内带宽GB/s": local_bw,
                     "效率": eff,
                     "每次启动us": startup,
-                    "每次跨节点EP下限us": phase_floor,
+                    "每次EP拓扑下限us": phase_floor,
+                    "每次跨节点EP下限us": phase_floor,  # Alias for existing report consumers.
                     "每次传输us": transport,
                     "每次总us": op_us,
                 }
