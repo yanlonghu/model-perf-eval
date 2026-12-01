@@ -1,0 +1,64 @@
+{
+  "kind": "measured",
+  "title": "910B Decode 单卡性能与租金覆盖",
+  "stage": "decode",
+  "finance": {
+    "utilization": 0.5,
+    "rents_per_card_day": [
+      24,
+      48
+    ],
+    "prices": {
+      "output": {
+        "busy": 5,
+        "idle": 2
+      }
+    },
+    "price_basis": "教学用假设价格，单位为元/百万 token，可用自己的报价替换。"
+  },
+  "latency_target": {
+    "tpot_ms": 10,
+    "stat": "mean"
+  },
+  "samples": [
+    {
+      "name": "vLLM Ascend PR 19911",
+      "source": "https://github.com/vllm-project/vllm-ascend/pull/19911",
+      "evidence": "社区原作者实测",
+      "conditions": "DeepSeek V4.1 Flash W4A8，1P1D，DSpark。herd-bench，256K 输入 / 1024 输出，实例并发 16，共 16 个请求，HBM 命中率 89.98%。报告平均 TPOT。吞吐换算假设 16 个请求持续同时解码，首尾未占满会高估整轮吞吐。",
+      "card_scope": "dedicated",
+      "cards": 16,
+      "card_basis": "D侧DP8×TP2",
+      "observed": {
+        "active_decode_requests": 16,
+        "latency": {
+          "tpot_ms": 13.3,
+          "stat": "mean"
+        }
+      },
+      "scenarios": [
+        {
+          "name": "假设吞吐提高25%",
+          "throughput_multiplier": 1.25
+        }
+      ]
+    },
+    {
+      "name": "vLLM Ascend PR 20291",
+      "source": "https://github.com/vllm-project/vllm-ascend/pull/20291",
+      "evidence": "社区原作者实测，D侧分母推断",
+      "conditions": "DeepSeek V4.1 Flash W8A8，v0.30.0rc2，32 张 910B，2P+2D，3K 输入 / 1K 输出，512 个请求，实例并发约 113（上限 128）。改动后原报系统输出 3539.4 token/s，TPOT 28.6 ms。",
+      "card_scope": "dedicated",
+      "cards": 16,
+      "total_cards": 32,
+      "card_basis": "同PR固定版本A2配置按全局DP8×TP2推断16D，原记录未逐项列明。https://github.com/vllm-project/vllm-ascend/blob/5474d7af322f52a9be570fb98b4e93dd1c454abd/docs/source/tutorials/models/DeepSeek-V4.1-Flash.md",
+      "observed": {
+        "system_output_tps": 3539.4,
+        "latency": {
+          "tpot_ms": 28.6,
+          "stat": "mean"
+        }
+      }
+    }
+  ]
+}

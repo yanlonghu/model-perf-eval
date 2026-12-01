@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>模型性能评估</title><link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header class="topbar"><div class="shell"><div class="mark" aria-hidden="true"><i></i><i></i><i></i></div><h1>模型性能评估</h1>
+<nav aria-label="评估模式"><button type="button" id="tab-predict" aria-pressed="true">性能预测</button><button type="button" id="tab-history" aria-pressed="false">历史场景</button></nav></div></header>
+<main>
+<aside class="sidebar">
+<form id="prediction-form">
+<div class="panel-title"><h2>预测条件</h2><button id="reset-input" type="button" class="plain" disabled>重置</button></div>
+<fieldset id="config-inputs" disabled>
+<div class="group first">
+<label for="model">模型</label><select id="model" required></select>
+<div class="pair"><div><label for="hardware">卡型</label><select id="hardware" required></select></div><div><label for="cards">物理卡数</label><input id="cards" type="number" min="1" step="1" required></div></div>
+<label id="stage-label">推理阶段</label><div id="stage" class="segments" role="radiogroup" aria-labelledby="stage-label"></div>
+<label for="context">上下文长度 <small>token</small></label><input id="context" type="number" min="1" step="1" aria-describedby="context-hint" required><p class="hint" id="context-hint" hidden></p>
+</div>
+<div class="group">
+<label for="speculation">投机类型</label><select id="speculation"></select>
+<div class="pair"><div><label for="acceptance">接收概率 <small>%</small></label><input id="acceptance" type="number" step="any" min="0" max="100"></div><div><label for="draft-steps">投机步数</label><input id="draft-steps" type="number" step="1" min="1" aria-describedby="spec-note"></div></div>
+<p id="spec-note" class="hint" hidden></p>
+</div>
+<div class="group">
+<label for="batches">单卡 batch <small>平均并发请求数/卡</small></label><input id="batches" type="text" autocomplete="off" required aria-describedby="batch-hint"><p class="hint" id="batch-hint">多个值用逗号分隔，可填小数。单卡 batch × 物理卡数须为整数，例如 0.125 × 32 卡对应 4 个并发请求。</p>
+<label for="latency-target"><span id="target-name">TPOT 目标</span> <small>ms，可选</small></label><input id="latency-target" type="number" min="0" step="any" placeholder="不限">
+</div>
+<div class="group">
+<label for="rent-8card">八卡月租金 <small>元/8卡·30天，可选</small></label><input id="rent-8card" type="number" min="0" step="any" placeholder="填写后计算 token 成本">
+<label for="utilization">全天可售利用率 <small>%</small></label><input id="utilization" type="number" min="0" max="100" step="any" required>
+</div></fieldset>
+<button class="primary" id="predict" disabled type="submit">搜索最优切分并预测 <span aria-hidden="true">→</span></button>
+</form>
+<div id="history-form" hidden>
+<div class="panel-title"><h2>场景配置</h2></div>
+<label for="preset">场景模板</label><select id="preset" disabled></select>
+<div id="quick"></div>
+<details id="advanced"><summary>编辑完整 JSON 配置</summary><textarea id="editor" spellcheck="false" aria-label="完整 JSON 配置"></textarea>
+<div class="row"><button id="load" class="link">导入 JSON</button><button id="save" class="link">保存配置</button></div>
+<input type="file" id="file" accept=".json,application/json" hidden></details>
+<label for="second">对比场景（可选）</label><select id="second"><option value="">仅评估当前配置</option></select>
+<button class="primary" id="run" disabled>运行评估 <span aria-hidden="true">→</span></button></div>
+<p id="status" role="status" aria-live="polite"></p>
+</aside>
+<section class="work"><div class="results-head"><div><h2 id="res-title">性能预测</h2><p id="condition" hidden></p></div><div class="row"><button id="html" disabled>下载 HTML</button><button id="json" disabled>下载 JSON</button></div></div>
+<div id="empty" role="status">正在载入模型与设备…</div>
+<div id="optimized-result" hidden>
+<div id="best-point" class="best-point" hidden></div>
+<p class="hint" id="ep-latency-note" hidden>跨节点 MoE 的 dispatch 和 combine 分别计时。假设每次通信的最低延迟在 EP64 时为 100 μs，在 EP128 时为 200 μs。</p>
+<section id="curves" aria-label="性能曲线"></section>
+<div class="panel table-panel"><div class="table-head"><h3>各单卡 batch 的最优切分</h3><span id="feasible-count"></span></div>
+<div class="scroll"><table id="winners"><thead></thead><tbody></tbody></table></div>
+<p class="hint" id="selection-note">每个 batch 选显存预算内单卡吞吐最高的配置，吞吐分母包含全部预算卡。DP 为单个模型副本内的 Attention DP。</p>
+</div>
+<details class="panel" id="full-detail"><summary>查看全部候选、计算假设与配置</summary><div id="details-slot"></div></details>
+</div>
+<iframe id="report" sandbox="allow-popups allow-popups-to-escape-sandbox" title="场景评估报告" hidden></iframe>
+</section></main><script src="./pages.js"></script><script src="./app.js"></script></body></html>

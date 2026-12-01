@@ -1,0 +1,7 @@
+{
+  "kind":"transformer","title":"自定义因果模型 · GQA / SwiGLU",
+  "source":"可编辑的教学模型。有效算力、有效带宽及占用为演示参数。",
+  "model":{"layers":32,"hidden":4096,"heads":32,"kv_heads":8,"head_dim":128,"ffn_hidden":11008,"vocab":32000,"experts":1,"active_experts":1,"weight_bytes":2,"activation_bytes":2,"kv_bytes":2,"tied_embeddings":false},
+  "hardware":{"effective_tflops":150,"effective_hbm_gbs":900,"effective_tp_gbs":28,"module_floor_us":40,"collective_startup_us":15,"compute_memory_overlap":0.7,"hbm_gb":64,"hbm_budget_fraction":0.9},
+  "workload":{"stage":"decode","tp":2,"batch":8,"context":8192,"attention_window":0,"prefill_query_tile":64,"workspace_gb":2}
+}

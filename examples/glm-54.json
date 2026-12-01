@@ -1,0 +1,16 @@
+{
+  "title": "GLM-5.4 · {context} token · {mode} Decode",
+  "kind": "glm",
+  "devices": ["GB300", "H200", "H20", "950DT", "910C", "910B"],
+  "context": 131072,
+  "output_tokens": 1024,
+  "max_batch": 4096,
+  "tp": [1, 2, 4, 8],
+  "slo_ms": [5, 10, 20, 30],
+  "mode": "dspark",
+  "model": {"layers": 78, "dense_layers": 3, "repeat_moe_layers": 28, "index_layers": 21},
+  "assumptions": {"ranks": 64, "compute_efficiency": 0.52, "hbm_efficiency": 0.52, "link_efficiency": 0.52, "overlap": 0.7, "memory_budget": 0.9},
+  "draft": {"tokens": 3, "acceptance": 0.75, "layers": 3, "experts": 128, "topk": 3, "markov_dim": 256},
+  "utilization": 0.5,
+  "hardware_overrides": {}
+}

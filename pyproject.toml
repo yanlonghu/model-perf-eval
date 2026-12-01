@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "model-perf-eval"
+version = "0.4.1"
+description = "Chinese-language workbench for inference performance, latency and unit economics"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.scripts]
+model-perf-eval = "perf_eval.__main__:main"
+
+[tool.setuptools]
+packages = ["perf_eval", "perf_eval.presets"]
+
+[tool.setuptools.package-dir]
+"perf_eval.presets" = "examples"
+
+[tool.setuptools.package-data]
+perf_eval = ["static/*", "profiles/*.json"]
+"perf_eval.presets" = ["*.json"]

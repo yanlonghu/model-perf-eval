@@ -1,0 +1,37 @@
+{
+  "kind": "theory",
+  "title": "{hardware} EP{ep} TP{attention_tp} · {context_tokens} token · DeepSeek V4.1 Flash Decode 成本",
+  "model": "deepseek-v4.1-flash",
+  "hardware": "910B",
+  "ep": 32,
+  "attention_tp": 1,
+  "requests_per_card": 8,
+  "scan_max_requests": 32,
+  "context_tokens": 131072,
+  "verify_tokens": 6,
+  "draft_tokens": 5,
+  "accepted_tokens_per_step": 4,
+  "slo_ms": [
+    5,
+    10,
+    15,
+    20
+  ],
+  "economics": {
+    "as_of": "2026-01-01",
+    "utilization": 0.5,
+    "rents_per_card_day": [
+      24,
+      48
+    ],
+    "tariffs": [
+      {
+        "name": "教学情景",
+        "busy": 5,
+        "idle": 2,
+        "basis": "教学用假设价格，单位为元/百万 token，可用自己的报价替换。",
+        "source": "随项目提供的合成示例"
+      }
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "kind": "optimizer",
+  "title": "{model} · {hardware} × {cards} · {stage}",
+  "model": "deepseek-v4.1-flash",
+  "hardware": "910B",
+  "stage": "decode",
+  "cards": 32,
+  "context_tokens": 131072,
+  "speculation": "dspark",
+  "acceptance": 0.75,
+  "draft_steps": 3,
+  "batch_scope": "per_card",
+  "batches": [0.03125, 0.0625, 0.125, 0.25, 0.5, 1, 2, 4, 8, 16],
+  "latency_target_ms": null,
+  "monthly_rent_8_cards": null,
+  "utilization": 0.5
+}

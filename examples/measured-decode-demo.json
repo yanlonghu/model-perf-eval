@@ -1,0 +1,48 @@
+{
+  "kind": "measured",
+  "title": "合成 Decode 样本 · 换算示例",
+  "stage": "decode",
+  "finance": {
+    "utilization": 0.5,
+    "rents_per_card_day": [
+      24,
+      48
+    ],
+    "prices": {
+      "output": {
+        "busy": 5,
+        "idle": 2
+      }
+    },
+    "price_basis": "教学用假设价格，单位为元/百万 token，可用自己的报价替换。"
+  },
+  "latency_target": {
+    "tpot_ms": 15,
+    "stat": "mean"
+  },
+  "samples": [
+    {
+      "name": "合成负载",
+      "source": "随项目提供的教学输入",
+      "evidence": "合成演示",
+      "conditions": "4P+4D，测试导入和计算流程。所有观测字段均为虚构教学数据。",
+      "cards": 4,
+      "total_cards": 8,
+      "card_scope": "dedicated",
+      "card_basis": "四张 Decode 卡",
+      "observed": {
+        "system_output_tps": 2000,
+        "latency": {
+          "tpot_ms": 12,
+          "stat": "mean"
+        }
+      },
+      "scenarios": [
+        {
+          "name": "假设吞吐提高50%",
+          "throughput_multiplier": 1.5
+        }
+      ]
+    }
+  ]
+}

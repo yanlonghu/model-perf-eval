@@ -1,0 +1,93 @@
+{
+  "id": "longcat-2.0",
+  "label": "LongCat-2.0",
+  "experts": 768,
+  "max_context": 262144,
+  "speculations": [
+    "none",
+    "mtp"
+  ],
+  "max_draft_steps": {
+    "mtp": 3
+  },
+  "summary": "38 个 Shortcut MoE 块，76 次稀疏 MLA，16 个 N-gram 嵌入表",
+  "source": "https://huggingface.co/meituan-longcat/LongCat-2.0/blob/834bf5ffe3047aa9f6cc7a64a9bc068b146b8274/config.json",
+  "int8_index": "https://huggingface.co/meituan-longcat/LongCat-2.0-INT8/blob/b2c604b34b3580ee542272bd9dccaa316749be93/model.safetensors.index.json",
+  "fp8_index": "https://huggingface.co/meituan-longcat/LongCat-2.0-FP8/blob/d5f32b1aaee4682826d927ec25433da84b281fd0/model.safetensors.index.json",
+  "architecture": {
+    "blocks": 38,
+    "sub_layers": 2,
+    "hidden": 8192,
+    "vocab": 163840,
+    "heads": 64,
+    "q_rank": 1536,
+    "kv_rank": 512,
+    "rope_dim": 64,
+    "nope_dim": 128,
+    "value_dim": 128,
+    "index_heads": 32,
+    "index_dim": 128,
+    "index_topk": 2048,
+    "index_initial": 16,
+    "index_local": 1024,
+    "dense_width": 12288,
+    "expert_width": 2048,
+    "identity_experts": 128,
+    "router_topk": 12,
+    "ngram_tables": 16,
+    "ngram_width": 512
+  },
+  "assumed_real_experts_per_token": 8,
+  "weights": {
+    "INT8": {
+      "draft_unused": 270091960320,
+      "target_tp": 312627183616,
+      "target_replicated": 4480383488,
+      "target_ep": 1469596041216,
+      "draft_tp": 3309387776,
+      "draft_replicated": 50417920,
+      "main_groups": {
+        "qkv_replicated": 34603008,
+        "qkv_sharded": 54525952,
+        "output_sharded": 134217728,
+        "index": 15728896,
+        "ffn_sharded": 302055424
+      },
+      "mtp_groups": {
+        "qkv_replicated": 34603008,
+        "qkv_sharded": 54525952,
+        "output_sharded": 134217728,
+        "index": 15728896,
+        "ffn_sharded": 302055424
+      },
+      "real_expert": 50356224,
+      "router": 29363712,
+      "mtp_eh_proj": 134234112
+    },
+    "FP8": {
+      "draft_unused": 270091960320,
+      "target_tp": 305457297408,
+      "target_ep": 1469237428224,
+      "target_replicated": 3125963776,
+      "draft_tp": 3215063552,
+      "draft_replicated": 24996352,
+      "main_groups": {
+        "qkv_replicated": 17305856,
+        "qkv_sharded": 27269632,
+        "output_sharded": 67125248,
+        "index": 14680576,
+        "ffn_sharded": 302063616
+      },
+      "mtp_groups": {
+        "qkv_replicated": 17305856,
+        "qkv_sharded": 27269632,
+        "output_sharded": 67125248,
+        "index": 7604480,
+        "ffn_sharded": 302063616
+      },
+      "real_expert": 50343936,
+      "router": 29363712,
+      "mtp_eh_proj": 134250496
+    }
+  }
+}

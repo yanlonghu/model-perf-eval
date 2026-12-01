@@ -1,0 +1,148 @@
+{
+  "defaults": {
+    "kind": "optimizer",
+    "title": "{model} · {hardware} × {cards} · {stage}",
+    "model": "deepseek-v4.1-flash",
+    "hardware": "910B",
+    "stage": "decode",
+    "cards": 32,
+    "context_tokens": 131072,
+    "speculation": "dspark",
+    "acceptance": 0.75,
+    "draft_steps": 3,
+    "batch_scope": "per_card",
+    "batches": [
+      0.03125,
+      0.0625,
+      0.125,
+      0.25,
+      0.5,
+      1,
+      2,
+      4,
+      8,
+      16
+    ],
+    "latency_target_ms": null,
+    "monthly_rent_8_cards": null,
+    "utilization": 0.5
+  },
+  "models": [
+    {
+      "value": "deepseek-v4.1-flash",
+      "label": "DeepSeek V4.1 Flash",
+      "speculations": [
+        "none",
+        "mtp",
+        "dspark",
+        "dflash"
+      ]
+    },
+    {
+      "value": "glm-5.4",
+      "label": "GLM-5.4",
+      "speculations": [
+        "none",
+        "mtp",
+        "dspark",
+        "dflash"
+      ]
+    },
+    {
+      "value": "kimi-k3",
+      "label": "Kimi K3",
+      "speculations": [
+        "none",
+        "dspark",
+        "dflash"
+      ],
+      "max_context": 1048576,
+      "max_draft_steps": {
+        "dspark": 7,
+        "dflash": 15
+      }
+    },
+    {
+      "value": "kimi-k3.1-pro",
+      "label": "Kimi K3.1 Pro",
+      "speculations": [
+        "none",
+        "dspark"
+      ],
+      "max_context": 1048576,
+      "max_draft_steps": {
+        "dspark": 7
+      }
+    },
+    {
+      "value": "longcat-2.0",
+      "label": "LongCat-2.0",
+      "speculations": [
+        "none",
+        "mtp"
+      ],
+      "max_context": 262144,
+      "max_draft_steps": {
+        "mtp": 3
+      }
+    }
+  ],
+  "hardware": [
+    {
+      "value": "910B",
+      "label": "昇腾 910B"
+    },
+    {
+      "value": "910C",
+      "label": "昇腾 910C"
+    },
+    {
+      "value": "950DT",
+      "label": "昇腾 950DT"
+    },
+    {
+      "value": "H20",
+      "label": "NVIDIA H20"
+    },
+    {
+      "value": "H200",
+      "label": "NVIDIA H200"
+    },
+    {
+      "value": "GB200",
+      "label": "NVIDIA GB200"
+    },
+    {
+      "value": "GB300",
+      "label": "NVIDIA GB300"
+    }
+  ],
+  "stages": [
+    {
+      "value": "decode",
+      "label": "Decode"
+    },
+    {
+      "value": "prefill",
+      "label": "Prefill"
+    }
+  ],
+  "speculations": [
+    {
+      "value": "none",
+      "label": "关闭"
+    },
+    {
+      "value": "mtp",
+      "label": "MTP"
+    },
+    {
+      "value": "dspark",
+      "label": "DSpark"
+    },
+    {
+      "value": "dflash",
+      "label": "DFlash"
+    }
+  ]
+}

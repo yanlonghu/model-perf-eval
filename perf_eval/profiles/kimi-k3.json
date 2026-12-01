@@ -1,0 +1,52 @@
+{
+  "id": "kimi-k3",
+  "label": "Kimi K3",
+  "experts": 896,
+  "max_context": 1048576,
+  "speculations": [
+    "none",
+    "dspark",
+    "dflash"
+  ],
+  "source": "https://huggingface.co/moonshotai/Kimi-K3/blob/0352df43ab9ad7b90c37b473adbcdda2d4a7a66b/config.json",
+  "weights_index": "https://huggingface.co/moonshotai/Kimi-K3/blob/0352df43ab9ad7b90c37b473adbcdda2d4a7a66b/model.safetensors.index.json",
+  "revision": "0352df43ab9ad7b90c37b473adbcdda2d4a7a66b",
+  "summary": "93 层混合注意力与潜空间 MoE",
+  "architecture": {
+    "layers": 93,
+    "kda_layers": 69,
+    "mla_layers": 24,
+    "hidden": 7168,
+    "heads": 96,
+    "kda_head_dim": 128,
+    "kda_conv_kernel": 4,
+    "query_rank": 1536,
+    "kv_rank": 512,
+    "nope_dim": 128,
+    "rope_dim": 64,
+    "value_dim": 128,
+    "first_dense_layers": 1,
+    "dense_width": 33792,
+    "expert_width": 3072,
+    "expert_hidden": 3584,
+    "routed_topk": 16,
+    "shared_experts": 2,
+    "vocab": 163840,
+    "residual_block": 12,
+    "index_heads": 0,
+    "index_head_dim": 0,
+    "index_topk": 0,
+    "native_mtp_layers": 0
+  },
+  "checkpoint_bytes": {
+    "text": 1559965606912,
+    "all_modalities": 1560860324864,
+    "on_ep": 1446456066048,
+    "on_tp": 102011355136,
+    "replicated": 11498185728
+  },
+  "max_draft_steps": {
+    "dspark": 7,
+    "dflash": 15
+  }
+}

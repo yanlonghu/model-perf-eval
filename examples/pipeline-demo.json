@@ -1,0 +1,37 @@
+{
+  "kind": "pipeline",
+  "title": "P/D 分离服务 · {input_tokens} token 输入",
+  "source": "教学假设，两池速率和跨池传输量可替换为同一负载的实测值。",
+  "input_tokens": 131072,
+  "output_tokens": 1024,
+  "input_cache_hit_rate": 0.2,
+  "saleable_utilization": 0.5,
+  "first_token_by_prefill": true,
+  "prefill": {
+    "cards": 8,
+    "throughput_basis": "uncached_input",
+    "input_tps_per_card": 1200,
+    "rent_per_card_day": 24
+  },
+  "decode": {
+    "cards": 16,
+    "output_tps_per_card": 220,
+    "rent_per_card_day": 24
+  },
+  "kv_link": {
+    "effective_gb_per_second": 50,
+    "gb_per_request": 3
+  },
+  "tariffs": {
+    "忙时示例": {
+      "input_miss_per_m": 2,
+      "input_hit_per_m": 0.1,
+      "output_per_m": 5
+    },
+    "闲时示例": {
+      "input_miss_per_m": 1,
+      "input_hit_per_m": 0.05,
+      "output_per_m": 2
+    }
+  }
+}

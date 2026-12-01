@@ -1,0 +1,46 @@
+{
+  "kind": "measured",
+  "title": "910B Prefill 冷请求与缓存收入外推",
+  "stage": "prefill",
+  "finance": {
+    "utilization": 0.5,
+    "rents_per_card_day": [
+      24,
+      48
+    ],
+    "prices": {
+      "miss_input": {
+        "busy": 2,
+        "idle": 1
+      },
+      "hit_input": {
+        "busy": 0.1,
+        "idle": 0.05
+      }
+    },
+    "price_basis": "教学用假设价格，单位为元/百万 token，可用自己的报价替换。"
+  },
+  "hit_rates": [
+    0,
+    0.5,
+    0.9,
+    0.99
+  ],
+  "cache_model": "zero_hit_overhead",
+  "samples": [
+    {
+      "name": "Orinfer v0.3.8 冷请求",
+      "source": "https://huggingface.co/immiq/DeepSeek-V4.1-Flash-1017-Orinfer-A2-W4A8/resolve/195d66496c06ca3042b3ca3c3cd5f88aa98ec04f/benchmarks/a2-v0.3.8-acceptance-20261116.json",
+      "evidence": "社区单次冷请求HTTP观测",
+      "conditions": "2026-11-16，Flash-1017 W4A8，8×910B TP8；单次冷请求241630未命中输入/1输出，HTTP elapsed含请求及首输出开销。",
+      "card_scope": "prefill_proxy",
+      "cards": 8,
+      "total_cards": 8,
+      "card_basis": "TP8节点，按8张参与卡折算等效Prefill吞吐。",
+      "observed": {
+        "miss_input_tokens": 241630,
+        "elapsed_s": 24.879980775993317
+      }
+    }
+  ]
+}

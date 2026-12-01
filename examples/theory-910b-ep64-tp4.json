@@ -1,0 +1,20 @@
+{
+  "kind": "theory",
+  "title": "{hardware} EP{ep} TP{attention_tp} · {context_tokens} token · DeepSeek V4.1 Flash Decode",
+  "model": "deepseek-v4.1-flash",
+  "hardware": "910B",
+  "ep": 64,
+  "attention_tp": 4,
+  "requests_per_card": 8,
+  "scan_max_requests": 32,
+  "context_tokens": 131072,
+  "verify_tokens": 6,
+  "draft_tokens": 5,
+  "accepted_tokens_per_step": 4,
+  "slo_ms": [
+    5,
+    10,
+    15,
+    20
+  ]
+}

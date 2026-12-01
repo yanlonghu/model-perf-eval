@@ -1,0 +1,541 @@
+[
+  {
+    "id": "glm-54-pd",
+    "title": "GLM-5.4 · 131072 token 冷输入 · P/D 分离部署",
+    "config": {
+      "title": "GLM-5.4 · {context} token 冷输入 · P/D 分离部署",
+      "kind": "glm",
+      "devices": [
+        "GB300",
+        "H200",
+        "H20",
+        "950DT",
+        "910C",
+        "910B"
+      ],
+      "context": 131072,
+      "output_tokens": 1024,
+      "max_batch": 4096,
+      "tp": [
+        1,
+        2,
+        4,
+        8
+      ],
+      "slo_ms": [
+        10
+      ],
+      "mode": "dspark",
+      "model": {
+        "layers": 78,
+        "dense_layers": 3,
+        "repeat_moe_layers": 28,
+        "index_layers": 21
+      },
+      "assumptions": {
+        "ranks": 64,
+        "compute_efficiency": 0.52,
+        "hbm_efficiency": 0.52,
+        "link_efficiency": 0.52,
+        "overlap": 0.7,
+        "memory_budget": 0.9
+      },
+      "draft": {
+        "tokens": 3,
+        "acceptance": 0.75,
+        "layers": 3,
+        "experts": 128,
+        "topk": 3,
+        "markov_dim": 256
+      },
+      "utilization": 0.5,
+      "hardware_overrides": {},
+      "prefill": {
+        "chunk_tokens": 1024,
+        "gather_reuse": 1,
+        "workspace_gb_rank": 2,
+        "kv_link_gb_s": 50,
+        "slo_ms": 10
+      }
+    }
+  },
+  {
+    "id": "glm-54",
+    "title": "GLM-5.4 · 131072 token · dspark Decode",
+    "config": {
+      "title": "GLM-5.4 · {context} token · {mode} Decode",
+      "kind": "glm",
+      "devices": [
+        "GB300",
+        "H200",
+        "H20",
+        "950DT",
+        "910C",
+        "910B"
+      ],
+      "context": 131072,
+      "output_tokens": 1024,
+      "max_batch": 4096,
+      "tp": [
+        1,
+        2,
+        4,
+        8
+      ],
+      "slo_ms": [
+        5,
+        10,
+        20,
+        30
+      ],
+      "mode": "dspark",
+      "model": {
+        "layers": 78,
+        "dense_layers": 3,
+        "repeat_moe_layers": 28,
+        "index_layers": 21
+      },
+      "assumptions": {
+        "ranks": 64,
+        "compute_efficiency": 0.52,
+        "hbm_efficiency": 0.52,
+        "link_efficiency": 0.52,
+        "overlap": 0.7,
+        "memory_budget": 0.9
+      },
+      "draft": {
+        "tokens": 3,
+        "acceptance": 0.75,
+        "layers": 3,
+        "experts": 128,
+        "topk": 3,
+        "markov_dim": 256
+      },
+      "utilization": 0.5,
+      "hardware_overrides": {}
+    }
+  },
+  {
+    "id": "measured-910b-decode",
+    "title": "910B Decode 单卡性能与租金覆盖",
+    "config": {
+      "kind": "measured",
+      "title": "910B Decode 单卡性能与租金覆盖",
+      "stage": "decode",
+      "finance": {
+        "utilization": 0.5,
+        "rents_per_card_day": [
+          24,
+          48
+        ],
+        "prices": {
+          "output": {
+            "busy": 5,
+            "idle": 2
+          }
+        },
+        "price_basis": "教学用假设价格，单位为元/百万 token，可用自己的报价替换。"
+      },
+      "latency_target": {
+        "tpot_ms": 10,
+        "stat": "mean"
+      },
+      "samples": [
+        {
+          "name": "vLLM Ascend PR 19911",
+          "source": "https://github.com/vllm-project/vllm-ascend/pull/19911",
+          "evidence": "社区原作者实测",
+          "conditions": "DeepSeek V4.1 Flash W4A8，1P1D，DSpark。herd-bench，256K 输入 / 1024 输出，实例并发 16，共 16 个请求，HBM 命中率 89.98%。报告平均 TPOT。吞吐换算假设 16 个请求持续同时解码，首尾未占满会高估整轮吞吐。",
+          "card_scope": "dedicated",
+          "cards": 16,
+          "card_basis": "D侧DP8×TP2",
+          "observed": {
+            "active_decode_requests": 16,
+            "latency": {
+              "tpot_ms": 13.3,
+              "stat": "mean"
+            }
+          },
+          "scenarios": [
+            {
+              "name": "假设吞吐提高25%",
+              "throughput_multiplier": 1.25
+            }
+          ]
+        },
+        {
+          "name": "vLLM Ascend PR 20291",
+          "source": "https://github.com/vllm-project/vllm-ascend/pull/20291",
+          "evidence": "社区原作者实测，D侧分母推断",
+          "conditions": "DeepSeek V4.1 Flash W8A8，v0.30.0rc2，32 张 910B，2P+2D，3K 输入 / 1K 输出，512 个请求，实例并发约 113（上限 128）。改动后原报系统输出 3539.4 token/s，TPOT 28.6 ms。",
+          "card_scope": "dedicated",
+          "cards": 16,
+          "total_cards": 32,
+          "card_basis": "同PR固定版本A2配置按全局DP8×TP2推断16D，原记录未逐项列明。https://github.com/vllm-project/vllm-ascend/blob/5474d7af322f52a9be570fb98b4e93dd1c454abd/docs/source/tutorials/models/DeepSeek-V4.1-Flash.md",
+          "observed": {
+            "system_output_tps": 3539.4,
+            "latency": {
+              "tpot_ms": 28.6,
+              "stat": "mean"
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "measured-910b-prefill",
+    "title": "910B Prefill 冷请求与缓存收入外推",
+    "config": {
+      "kind": "measured",
+      "title": "910B Prefill 冷请求与缓存收入外推",
+      "stage": "prefill",
+      "finance": {
+        "utilization": 0.5,
+        "rents_per_card_day": [
+          24,
+          48
+        ],
+        "prices": {
+          "miss_input": {
+            "busy": 2,
+            "idle": 1
+          },
+          "hit_input": {
+            "busy": 0.1,
+            "idle": 0.05
+          }
+        },
+        "price_basis": "教学用假设价格，单位为元/百万 token，可用自己的报价替换。"
+      },
+      "hit_rates": [
+        0,
+        0.5,
+        0.9,
+        0.99
+      ],
+      "cache_model": "zero_hit_overhead",
+      "samples": [
+        {
+          "name": "Orinfer v0.3.8 冷请求",
+          "source": "https://huggingface.co/immiq/DeepSeek-V4.1-Flash-1017-Orinfer-A2-W4A8/resolve/195d66496c06ca3042b3ca3c3cd5f88aa98ec04f/benchmarks/a2-v0.3.8-acceptance-20261116.json",
+          "evidence": "社区单次冷请求HTTP观测",
+          "conditions": "2026-11-16，Flash-1017 W4A8，8×910B TP8；单次冷请求241630未命中输入/1输出，HTTP elapsed含请求及首输出开销。",
+          "card_scope": "prefill_proxy",
+          "cards": 8,
+          "total_cards": 8,
+          "card_basis": "TP8节点，按8张参与卡折算等效Prefill吞吐。",
+          "observed": {
+            "miss_input_tokens": 241630,
+            "elapsed_s": 24.879980775993317
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "measured-decode-demo",
+    "title": "合成 Decode 样本 · 换算示例",
+    "config": {
+      "kind": "measured",
+      "title": "合成 Decode 样本 · 换算示例",
+      "stage": "decode",
+      "finance": {
+        "utilization": 0.5,
+        "rents_per_card_day": [
+          24,
+          48
+        ],
+        "prices": {
+          "output": {
+            "busy": 5,
+            "idle": 2
+          }
+        },
+        "price_basis": "教学用假设价格，单位为元/百万 token，可用自己的报价替换。"
+      },
+      "latency_target": {
+        "tpot_ms": 15,
+        "stat": "mean"
+      },
+      "samples": [
+        {
+          "name": "合成负载",
+          "source": "随项目提供的教学输入",
+          "evidence": "合成演示",
+          "conditions": "4P+4D，测试导入和计算流程。所有观测字段均为虚构教学数据。",
+          "cards": 4,
+          "total_cards": 8,
+          "card_scope": "dedicated",
+          "card_basis": "四张 Decode 卡",
+          "observed": {
+            "system_output_tps": 2000,
+            "latency": {
+              "tpot_ms": 12,
+              "stat": "mean"
+            }
+          },
+          "scenarios": [
+            {
+              "name": "假设吞吐提高50%",
+              "throughput_multiplier": 1.5
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "optimize-deepseek-910b",
+    "title": "deepseek-v4.1-flash · 910B × 32 · decode",
+    "config": {
+      "kind": "optimizer",
+      "title": "{model} · {hardware} × {cards} · {stage}",
+      "model": "deepseek-v4.1-flash",
+      "hardware": "910B",
+      "stage": "decode",
+      "cards": 32,
+      "context_tokens": 131072,
+      "speculation": "dspark",
+      "acceptance": 0.75,
+      "draft_steps": 3,
+      "batch_scope": "per_card",
+      "batches": [
+        0.03125,
+        0.0625,
+        0.125,
+        0.25,
+        0.5,
+        1,
+        2,
+        4,
+        8,
+        16
+      ],
+      "latency_target_ms": null,
+      "monthly_rent_8_cards": null,
+      "utilization": 0.5
+    }
+  },
+  {
+    "id": "pipeline-demo",
+    "title": "P/D 分离服务 · 131072 token 输入",
+    "config": {
+      "kind": "pipeline",
+      "title": "P/D 分离服务 · {input_tokens} token 输入",
+      "source": "教学假设，两池速率和跨池传输量可替换为同一负载的实测值。",
+      "input_tokens": 131072,
+      "output_tokens": 1024,
+      "input_cache_hit_rate": 0.2,
+      "saleable_utilization": 0.5,
+      "first_token_by_prefill": true,
+      "prefill": {
+        "cards": 8,
+        "throughput_basis": "uncached_input",
+        "input_tps_per_card": 1200,
+        "rent_per_card_day": 24
+      },
+      "decode": {
+        "cards": 16,
+        "output_tps_per_card": 220,
+        "rent_per_card_day": 24
+      },
+      "kv_link": {
+        "effective_gb_per_second": 50,
+        "gb_per_request": 3
+      },
+      "tariffs": {
+        "忙时示例": {
+          "input_miss_per_m": 2,
+          "input_hit_per_m": 0.1,
+          "output_per_m": 5
+        },
+        "闲时示例": {
+          "input_miss_per_m": 1,
+          "input_hit_per_m": 0.05,
+          "output_per_m": 2
+        }
+      }
+    }
+  },
+  {
+    "id": "theory-910b-economics",
+    "title": "910B EP32 TP1 · 131072 token · DeepSeek V4.1 Flash Decode 成本",
+    "config": {
+      "kind": "theory",
+      "title": "{hardware} EP{ep} TP{attention_tp} · {context_tokens} token · DeepSeek V4.1 Flash Decode 成本",
+      "model": "deepseek-v4.1-flash",
+      "hardware": "910B",
+      "ep": 32,
+      "attention_tp": 1,
+      "requests_per_card": 8,
+      "scan_max_requests": 32,
+      "context_tokens": 131072,
+      "verify_tokens": 6,
+      "draft_tokens": 5,
+      "accepted_tokens_per_step": 4,
+      "slo_ms": [
+        5,
+        10,
+        15,
+        20
+      ],
+      "economics": {
+        "as_of": "2026-01-01",
+        "utilization": 0.5,
+        "rents_per_card_day": [
+          24,
+          48
+        ],
+        "tariffs": [
+          {
+            "name": "教学情景",
+            "busy": 5,
+            "idle": 2,
+            "basis": "教学用假设价格，单位为元/百万 token，可用自己的报价替换。",
+            "source": "随项目提供的合成示例"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "theory-910b-ep32",
+    "title": "910B EP32 TP1 · 131072 token · DeepSeek V4.1 Flash Decode",
+    "config": {
+      "kind": "theory",
+      "title": "{hardware} EP{ep} TP{attention_tp} · {context_tokens} token · DeepSeek V4.1 Flash Decode",
+      "model": "deepseek-v4.1-flash",
+      "hardware": "910B",
+      "ep": 32,
+      "attention_tp": 1,
+      "requests_per_card": 8,
+      "scan_max_requests": 32,
+      "context_tokens": 131072,
+      "verify_tokens": 6,
+      "draft_tokens": 5,
+      "accepted_tokens_per_step": 4,
+      "slo_ms": [
+        5,
+        10,
+        15,
+        20
+      ]
+    }
+  },
+  {
+    "id": "theory-910b-ep64-tp4",
+    "title": "910B EP64 TP4 · 131072 token · DeepSeek V4.1 Flash Decode",
+    "config": {
+      "kind": "theory",
+      "title": "{hardware} EP{ep} TP{attention_tp} · {context_tokens} token · DeepSeek V4.1 Flash Decode",
+      "model": "deepseek-v4.1-flash",
+      "hardware": "910B",
+      "ep": 64,
+      "attention_tp": 4,
+      "requests_per_card": 8,
+      "scan_max_requests": 32,
+      "context_tokens": 131072,
+      "verify_tokens": 6,
+      "draft_tokens": 5,
+      "accepted_tokens_per_step": 4,
+      "slo_ms": [
+        5,
+        10,
+        15,
+        20
+      ]
+    }
+  },
+  {
+    "id": "theory-910b-ep64",
+    "title": "910B EP64 TP1 · 131072 token · DeepSeek V4.1 Flash Decode",
+    "config": {
+      "kind": "theory",
+      "title": "{hardware} EP{ep} TP{attention_tp} · {context_tokens} token · DeepSeek V4.1 Flash Decode",
+      "model": "deepseek-v4.1-flash",
+      "hardware": "910B",
+      "ep": 64,
+      "attention_tp": 1,
+      "requests_per_card": 8,
+      "scan_max_requests": 32,
+      "context_tokens": 131072,
+      "verify_tokens": 6,
+      "draft_tokens": 5,
+      "accepted_tokens_per_step": 4,
+      "slo_ms": [
+        5,
+        10,
+        15,
+        20
+      ]
+    }
+  },
+  {
+    "id": "theory-gb200-ep64",
+    "title": "GB200 EP64 TP1 · 131072 token · DeepSeek V4.1 Flash Decode",
+    "config": {
+      "kind": "theory",
+      "title": "{hardware} EP{ep} TP{attention_tp} · {context_tokens} token · DeepSeek V4.1 Flash Decode",
+      "model": "deepseek-v4.1-flash",
+      "hardware": "GB200",
+      "ep": 64,
+      "attention_tp": 1,
+      "requests_per_card": 8,
+      "scan_max_requests": 480,
+      "context_tokens": 131072,
+      "verify_tokens": 6,
+      "draft_tokens": 5,
+      "accepted_tokens_per_step": 4,
+      "slo_ms": [
+        5,
+        10,
+        15,
+        20
+      ]
+    }
+  },
+  {
+    "id": "transformer-gqa",
+    "title": "自定义因果模型 · GQA / SwiGLU",
+    "config": {
+      "kind": "transformer",
+      "title": "自定义因果模型 · GQA / SwiGLU",
+      "source": "可编辑的教学模型。有效算力、有效带宽及占用为演示参数。",
+      "model": {
+        "layers": 32,
+        "hidden": 4096,
+        "heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128,
+        "ffn_hidden": 11008,
+        "vocab": 32000,
+        "experts": 1,
+        "active_experts": 1,
+        "weight_bytes": 2,
+        "activation_bytes": 2,
+        "kv_bytes": 2,
+        "tied_embeddings": false
+      },
+      "hardware": {
+        "effective_tflops": 150,
+        "effective_hbm_gbs": 900,
+        "effective_tp_gbs": 28,
+        "module_floor_us": 40,
+        "collective_startup_us": 15,
+        "compute_memory_overlap": 0.7,
+        "hbm_gb": 64,
+        "hbm_budget_fraction": 0.9
+      },
+      "workload": {
+        "stage": "decode",
+        "tp": 2,
+        "batch": 8,
+        "context": 8192,
+        "attention_window": 0,
+        "prefill_query_tile": 64,
+        "workspace_gb": 2
+      }
+    }
+  }
+]
