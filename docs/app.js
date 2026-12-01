@@ -10,15 +10,6 @@ async function requestAPI(route, body) {
   return result;
 }
 const $ = id => document.getElementById(id);
-const batchFields = new Set(['requests_per_card', 'scan_max_requests', 'workload.batch']);
-function formatBatch(value) {
-  return Number.isFinite(value) ? 'bs-' + value : '—';
-}
-function parseBatch(text) {
-  const value = Number(text.trim().replace(/^bs-/i, ''));
-  if (!Number.isFinite(value) || value <= 0) throw Error('batch 须为正数，例如 bs-16 或 bs-0.125。');
-  return value;
-}
 const fields = {
   theory: [['ep','专家并行 EP'],['attention_tp','Attention TP'],['requests_per_card','每卡并发请求数'],['context_tokens','上下文长度（token）'],['accepted_tokens_per_step','每步接受 token 数'],['scan_max_requests','扫描最大单卡并发']],
   measured: [['finance.utilization','全天可售利用率（0–1）'],['finance.rents_per_card_day','单卡日租金（元，JSON 数组）'],['hit_rates','输入缓存命中率（JSON 数组）']],
@@ -58,19 +49,16 @@ function fillQuick(config){
     const input=document.createElement('input'), l=document.createElement('label');
     input.id='f-'+path;l.htmlFor=input.id;l.textContent=label;input.autocomplete='off';
     const numeric=typeof value==='number';
-    const batch=numeric && batchFields.has(path);
-    if(numeric && !batch){input.type='number';input.step='any';}
-    let previous=batch?formatBatch(value):Array.isArray(value)?JSON.stringify(value):value;
+    if(numeric){input.type='number';input.step='any';}
+    let previous=Array.isArray(value)?JSON.stringify(value):value;
     input.value=previous;
     input.onchange=()=>{
       try{
         const cfg=JSON.parse($('editor').value);
-        if(numeric && !batch && (input.value===''||!Number.isFinite(input.valueAsNumber)))throw Error('请输入有效数字');
-        const next=batch?parseBatch(input.value):numeric?input.valueAsNumber:Array.isArray(value)?JSON.parse(input.value):input.value;
+        if(numeric && (input.value===''||!Number.isFinite(input.valueAsNumber)))throw Error('请输入有效数字');
+        const next=numeric?input.valueAsNumber:Array.isArray(value)?JSON.parse(input.value):input.value;
         if(Array.isArray(value)&&!Array.isArray(next))throw Error('请输入 JSON 数组');
-        assign(cfg,path,next);$('editor').value=JSON.stringify(cfg,null,2);dirty();
-        if(batch)input.value=formatBatch(next);
-        previous=input.value;
+        assign(cfg,path,next);$('editor').value=JSON.stringify(cfg,null,2);previous=input.value;dirty();
       }catch(e){input.value=previous;status(e.message,true);}
     };
     $('quick').append(l,input);
@@ -181,11 +169,12 @@ function syncBatchDefaults(){
   const cards=$('cards').valueAsNumber;
   if(!useDefaultBatches||!Number.isSafeInteger(cards)||cards<1)return;
   // The built-in loads are powers of two. Keep the ones that yield whole requests.
-  $('batches').value=metadata.defaults.batches.filter(b=>Number.isInteger(b*cards)).map(formatBatch).join(', ');
+  $('batches').value=metadata.defaults.batches.filter(b=>Number.isInteger(b*cards)).join(', ');
 }
 function configFromForm(){
   const chunks=$('batches').value.trim().split(/[,，;；\s]+/);
-  const batches=chunks.map(parseBatch);
+  const batches=chunks.map(n=>Number(n.replace(/^bs-/i,'')));
+  if(batches.some(n=>!Number.isFinite(n)||n<=0))throw Error('单卡 batch 须为正数，多个值用逗号分隔。');
   // The server validates the exact decimal product with the physical card count.
   const stage=stageValue(),strategy=stage==='prefill'?'none':$('speculation').value;
   const target=$('latency-target').value===''?null:$('latency-target').valueAsNumber;
@@ -216,7 +205,7 @@ function showRecommendation(r,cfg,decode){
   }
   const label=document.createElement('strong'), detail=document.createElement('span');
   label.textContent=point['选择依据']+' · '+fmt(point.tokens_per_s_per_card)+' token/s/卡';
-  detail.textContent='单卡 batch '+formatBatch(point.batch_per_card)+' · 全局并发 '+formatBatch(point.global_batch)+' · '+(decode?'TPOT ':'TTFT ')+fmt(point.latency_ms,3)+' ms · EP '+point.ep+' / TP '+point.tp+' / DP '+point.dp+' · '+point.replicas+' 副本';
+  detail.textContent='单卡 batch '+point.batch_per_card+' · 全局并发 '+fmt(point.global_batch,0)+' · '+(decode?'TPOT ':'TTFT ')+fmt(point.latency_ms,3)+' ms · EP '+point.ep+' / TP '+point.tp+' / DP '+point.dp+' · '+point.replicas+' 副本';
   if(decode&&Number.isFinite(point.user_tokens_per_s))detail.textContent+=' · 单用户 '+fmt(point.user_tokens_per_s)+' token/s';
   if(Number.isFinite(point.cost_cny_per_mtoken))detail.textContent+=' · '+fmt(point.cost_cny_per_mtoken,4)+' 元/百万'+(decode?'输出':'输入')+' token';
   panel.append(label,detail);panel.hidden=false;
@@ -232,7 +221,7 @@ function showPerformance(r,doc){
   $('condition').textContent=['理论预测',fieldLabel(metadata.models,cfg.model),cfg.cards+' × '+cfg.hardware,fmt(cfg.context_tokens)+' token',specText].join('  ·  ');
   $('condition').hidden=false;
   $('ep-latency-note').hidden=!['910B','H20','H200'].includes(cfg.hardware);
-  $('batches').value=cfg.batches.map(formatBatch).join(', ');
+  $('batches').value=cfg.batches.join(', ');
   showRecommendation(r,cfg,decode);
   const rows=r.tables['逐 batch 最优配置'];
   $('feasible-count').textContent=rows.filter(p=>p.status==='ok').length+' / '+rows.length+' 个 batch 可行';
@@ -247,7 +236,7 @@ function showPerformance(r,doc){
     const ok=p.status==='ok';
     const statusText=ok?(p.slo_met===false?'超出延迟目标':p.slo_met===true?'满足延迟目标':'可行'):(p.status==='out_of_memory'?(Number.isFinite(p.peak_gb_per_rank)?'显存 '+fmt(p.peak_gb_per_rank,1)+' / '+fmt(p.budget_gb_per_rank,1)+' GB，超预算':'显存不足'):'无可行切分');
     const row=document.createElement('tr');
-    const values=[formatBatch(p.batch_per_card),formatBatch(p.global_batch),fmt(p.latency_ms,3)];
+    const values=[p.batch_per_card,fmt(p.global_batch,0),fmt(p.latency_ms,3)];
     if(decode)values.push(fmt(p.user_tokens_per_s));
     values.push(fmt(p.tokens_per_s_per_card),fmt(p.cost_cny_per_mtoken,4),p.ep,p.tp,p.dp,p.replicas,p.used_cards,statusText);
     for(const [index,value] of values.entries()){

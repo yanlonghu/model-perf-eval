@@ -51,15 +51,17 @@ class CoreTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 dump_report(report, dest)
 
-    def test_batch_labels_in_html_and_numeric_exports(self):
+    def test_batch_prefix_only_on_charts_and_numeric_exports(self):
         cfg = dict(example("optimize-deepseek-910b"), batches=[0.125, 16])
         report = evaluate(cfg)
         with tempfile.TemporaryDirectory() as tmp:
             dest = Path(tmp) / "run"
             page = dump_report(report, dest).read_text()
-            self.assertIn("<td>bs-0.125</td><td>bs-4</td>", page)
-            self.assertIn("<td>bs-16</td><td>bs-512</td>", page)
-            self.assertIn("最高吞吐对应的单卡 batch</dt><dd>bs-", page)
+            self.assertIn("<td>0.125</td><td>4</td>", page)
+            self.assertIn("<td>16</td><td>512</td>", page)
+            self.assertIn("bs-16", page)
+            self.assertNotIn("<td>bs-", page)
+            self.assertNotIn("<dd>bs-", page)
             self.assertIn("扫描 batch 数</dt><dd>2</dd>", page)
             self.assertIn("物理卡预算</dt><dd>32</dd>", page)
             result = json.loads((dest / "report.json").read_text())

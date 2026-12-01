@@ -39,7 +39,7 @@ def main(argv=None):
     pred.add_argument(
         "--batches",
         "--batches-per-card",
-        help="单卡 batch（请求/物理卡），多个值用逗号分隔，例如 bs-0.125,bs-1,bs-16，也可输入纯数字",
+        help="单卡 batch（请求/物理卡），多个值用逗号分隔，例如 0.125,1,16",
     )
     pred.add_argument(
         "--target-ms", dest="latency_target_ms", type=float, help="可选 TPOT 或首 token 延迟目标"
@@ -99,7 +99,7 @@ def main(argv=None):
                         raise ValueError
                     cfg["batches"] = [int(n) if n == n.to_integral_value() else float(n) for n in loads]
                 except (InvalidOperation, ValueError, OverflowError):
-                    raise ValueError("--batches 请填写逗号分隔的正整数或小数，例如 bs-0.125,bs-1,bs-16") from None
+                    raise ValueError("--batches 请填写逗号分隔的正整数或小数，例如 0.125,1,16") from None
                 if any(Decimal(str(v)) != n for v, n in zip(cfg["batches"], loads)):
                     raise ValueError("--batches 的小数精度超出可保存范围")
             else:

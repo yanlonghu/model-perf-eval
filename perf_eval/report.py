@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from .chart_axes import batch_size_label
+from .chart_axes import tick_label
 from .frontier_plot import comparison_chart
 from .optimizer_plot import charts_optimizer
 from .plots import charts
@@ -141,7 +141,7 @@ SPOTLIGHT = {
 }
 
 
-# Batch sizes are display labels. Counts of tested batches, cards and samples stay numeric.
+# Preserve the exact numeric batch in tables and summaries, including fractional per-card sizes.
 BATCH_SIZE_FIELDS = {
     "batch", "batches", "batch_candidates", "batch_per_card", "global_batch", "replica_batch",
     "peak_batch", "peak_batch_per_card", "slo_best_batch", "slo_best_batch_per_card",
@@ -160,7 +160,7 @@ def display(value, key=""):
         key = re.sub(r"\.\d+$", "", key[3:]).rsplit(".", 1)[-1]
     if key in BATCH_SIZE_FIELDS:
         if isinstance(value, (int, float)):
-            return batch_size_label(value)
+            return tick_label(value).replace(",", "")
         if isinstance(value, list):
             return ", ".join(display(item, key) for item in value)
     if isinstance(value, float):

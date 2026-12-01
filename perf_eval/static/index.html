@@ -24,7 +24,7 @@
 <p id="spec-note" class="hint" hidden></p>
 </div>
 <div class="group">
-<label for="batches">单卡 batch <small>平均并发请求数/卡</small></label><input id="batches" type="text" autocomplete="off" required aria-describedby="batch-hint"><p class="hint" id="batch-hint">多个档位用逗号分隔，例如 bs-0.125, bs-16。也可直接输入数字。单卡 batch 乘卡数须为整数。</p>
+<label for="batches">单卡 batch <small>平均并发请求数/卡</small></label><input id="batches" type="text" autocomplete="off" required aria-describedby="batch-hint"><p class="hint" id="batch-hint">填写数字，多个档位用逗号分隔，例如 0.125, 1, 16。单卡 batch 乘卡数须为整数。</p>
 <label for="latency-target"><span id="target-name">TPOT 目标</span> <small>ms，可选</small></label><input id="latency-target" type="number" min="0" step="any" placeholder="不限">
 </div>
 <div class="group">
