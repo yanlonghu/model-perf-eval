@@ -1,5 +1,6 @@
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
+import csv
 import json
 import tempfile
 import threading
@@ -49,6 +50,24 @@ class CoreTests(unittest.TestCase):
             self.assertEqual(len(list(dest.glob("*.csv"))), 2)
             with self.assertRaises(ValueError):
                 dump_report(report, dest)
+
+    def test_batch_labels_in_html_and_numeric_exports(self):
+        cfg = dict(example("optimize-deepseek-910b"), batches=[0.125, 16])
+        report = evaluate(cfg)
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "run"
+            page = dump_report(report, dest).read_text()
+            self.assertIn("<td>bs-0.125</td><td>bs-4</td>", page)
+            self.assertIn("<td>bs-16</td><td>bs-512</td>", page)
+            self.assertIn("最高吞吐对应的单卡 batch</dt><dd>bs-", page)
+            self.assertIn("扫描 batch 数</dt><dd>2</dd>", page)
+            self.assertIn("物理卡预算</dt><dd>32</dd>", page)
+            result = json.loads((dest / "report.json").read_text())
+            self.assertEqual(result["tables"]["逐 batch 最优配置"][0]["batch_per_card"], 0.125)
+            names = json.loads((dest / "tables.json").read_text())
+            filename = next(f for f, name in names.items() if name == "逐 batch 最优配置")
+            with (dest / filename).open(encoding="utf-8-sig", newline="") as rows:
+                self.assertEqual(float(next(csv.DictReader(rows))["batch_per_card"]), 0.125)
 
     def test_json(self):
         for bad in ('{"x":3,"x":4}', "[NaN]"):

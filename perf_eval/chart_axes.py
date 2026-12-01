@@ -33,12 +33,17 @@ def tick_label(value):
     return format(n, ",f")
 
 
+def batch_size_label(value):
+    """Display a batch size without thousands separators or redundant decimal places."""
+    return "bs-" + tick_label(value).replace(",", "")
+
+
 def batch_ticks(low, high, plot_width):
     """Enclose positive request counts or fractional per-card loads on a log2 axis."""
     first_power = frexp(low)[1] - 1
     mantissa, exponent = frexp(high)
     last_power = max(exponent - (mantissa == 0.5), first_power + 1)
-    longest_label = max(len(tick_label(2**k)) for k in (first_power, last_power))
+    longest_label = max(len(batch_size_label(2**k)) for k in range(first_power, last_power + 1))
     label_width = max(40, longest_label * 8 + 12)
     max_intervals = max(2, int(plot_width / label_width))
     stride = max(1, ceil((last_power - first_power) / max_intervals))

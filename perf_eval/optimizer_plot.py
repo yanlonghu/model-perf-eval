@@ -3,7 +3,7 @@
 import math
 from html import escape
 
-from .chart_axes import batch_ticks, linear_ticks, tick_label
+from .chart_axes import batch_size_label, batch_ticks, linear_ticks, tick_label
 
 
 def _finite(value):
@@ -25,9 +25,9 @@ def _configuration(row):
 
 
 def _point_batch(row, batch_label):
-    text = f"{batch_label} {tick_label(row['plot_batch'])}"
+    text = f"{batch_label} {batch_size_label(row['plot_batch'])}"
     if batch_label == "单卡 batch":
-        text += f"（全池 {tick_label(row['batch'])} 个请求）"
+        text += f"（全池 {batch_size_label(row['batch'])}）"
     return text
 
 
@@ -60,9 +60,12 @@ def _panel(rows, metric, heading, unit, color, target, batch_label):
         )
     for batch in x_ticks:
         xx = x(batch)
+        label = batch_size_label(batch)
+        half_width = 4 * len(label)
+        label_x = min(488 - half_width - 2, max(half_width + 2, xx))
         lines.append(
             f'<path d="M{xx:.2f} {bottom}v4" stroke="#a9b2ba"/>'
-            f'<text data-axis-tick="x" x="{xx:.2f}" y="{bottom + 19}" text-anchor="middle">{tick_label(batch)}</text>'
+            f'<text data-axis-tick="x" x="{label_x:.2f}" y="{bottom + 19}" text-anchor="middle">{label}</text>'
         )
     if draw_target:
         yy = y(target)
@@ -191,6 +194,7 @@ def _speed_chart(rows, batch_label, empty_text, *, costs=False):
         path.append(f"{'M' if start else 'L'}{xx:.2f},{yy:.2f}")
         start = False
         batch = tick_label(row["plot_batch"]).replace(",", "")
+        label = batch_size_label(row["plot_batch"])
         hover = (
             f"{_point_batch(row, batch_label)} · 单用户输出速度 {_format(_user_speed(row))} token/s/用户"
             f" · {y_name} {_format(row[metric])} {unit} · TPOT {_format(row['latency_ms'])} ms"
@@ -200,7 +204,7 @@ def _speed_chart(rows, batch_label, empty_text, *, costs=False):
             f'<circle cx="{xx:.2f}" cy="{yy:.2f}" r="3.5" data-batch="{batch}" fill="{face}" stroke="{color}" stroke-width="1.5"><title>{escape(hover)}</title></circle>'
         )
         # Keep dense clusters readable; every mark retains its exact batch on hover and in the table.
-        extent = max(10, 7 * len(batch))
+        extent = 7 * len(label)
         xx_lab = min(right - extent, max(left, xx + 5))
         for off in (-8, 17, -25, 32):
             yy_lab = yy + off
@@ -212,7 +216,7 @@ def _speed_chart(rows, batch_label, empty_text, *, costs=False):
             ):
                 labels.append((xx_lab, yy_lab - 12, xx_lab + extent, yy_lab + 2))
                 markers.append(
-                    f'<text x="{xx_lab:.2f}" y="{yy_lab:.2f}" font-size="11">{escape(batch)}</text>'
+                    f'<text x="{xx_lab:.2f}" y="{yy_lab:.2f}" font-size="11">{label}</text>'
                 )
                 break
     content.append(f'<path d="{" ".join(path)}" fill="none" stroke="{color}" stroke-width="2"/>')

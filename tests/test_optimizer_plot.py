@@ -38,7 +38,7 @@ class OptimizerPlotTest(unittest.TestCase):
         self.assertIn("TPOT", h)
         self.assertIn('data-metric="throughput-vs-user-speed"', h)
         self.assertIn("单卡输出吞吐", h)
-        self.assertIn("batch 4 · 超出显存", h)
+        self.assertIn("batch bs-4 · 超出显存", h)
         self.assertIn("○ 超出延迟目标", h)
         self.assertIn("EP 4 / TP 1 / DP 4 / 1 副本 · 切分变化", h)
         self.assertRegex(h, r'<path d="M[\d.,]+ L[\d.,]+ M[\d.,]+" fill="none" stroke="#a82242"')
@@ -80,13 +80,14 @@ class OptimizerPlotTest(unittest.TestCase):
             if stage == "prefill":
                 metrics.append("cost_cny_per_mtoken")
             for metric in metrics:
-                self.assertEqual(axes[metric]["x"], ["0.125", "0.25", "0.5", "1", "2"])
+                self.assertEqual(axes[metric]["x"], ["bs-0.125", "bs-0.25", "bs-0.5", "bs-1", "bs-2"])
             self.assertIn("单卡 batch（请求/卡，对数刻度）", html)
-            self.assertIn("单卡 batch 1（全池 32 个请求） · 超出显存", html)
+            self.assertIn("单卡 batch bs-1（全池 bs-32） · 超出显存", html)
             self.assertNotIn("全局 batch", html)
             if stage == "decode":
                 self.assertEqual(html.count('data-batch="0.21875"'), 2)
-                self.assertIn("单卡 batch 0.21875（全池 7 个请求） · 单用户输出速度", html)
+                self.assertEqual(html.count('font-size="11">bs-0.21875</text>'), 2)
+                self.assertIn("单卡 batch bs-0.21875（全池 bs-7） · 单用户输出速度", html)
                 self.assertIn("点标签为单卡 batch", html)
                 self.assertIn("按单卡 batch 查看 TPOT 与单卡吞吐", html)
 
@@ -95,7 +96,7 @@ class OptimizerPlotTest(unittest.TestCase):
         report["config"] = {"batch_scope": "per_card"}
         html = charts_optimizer(report)
         self.assertIn("所选单卡 batch 均无可行切分", html)
-        self.assertEqual(svg_axes(html)["latency_ms"]["x"], ["0.03125", "0.0625"])
+        self.assertEqual(svg_axes(html)["latency_ms"]["x"], ["bs-0.03125", "bs-0.0625"])
 
     def test_prefill_charges_input_and_keeps_stage_metrics(self):
         report = self.report([point(2, 97)], "prefill")
@@ -136,7 +137,7 @@ class TickLayoutTests(unittest.TestCase):
         self.assertEqual(cost["x"], speed["x"])
         self.assertEqual(speed["y"], ["0", "200", "400", "600", "800", "1,000"])
         self.assertEqual(cost["y"], ["0", "100", "200", "300", "400"])
-        self.assertEqual(axes["latency_ms"]["x"], ["2", "4", "8", "16", "32", "64", "128"])
+        self.assertEqual(axes["latency_ms"]["x"], ["bs-2", "bs-4", "bs-8", "bs-16", "bs-32", "bs-64", "bs-128"])
         for actual in (3, 32, 97):
             self.assertIn(f'data-batch="{actual}"', plots)
 

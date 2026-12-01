@@ -40,6 +40,7 @@ class ChartsTest(unittest.TestCase):
         self.assertEqual(desc.count("无可行点"), 2)
         self.assertNotIn("8765", desc)
         self.assertIn("320 输出 token/s/卡", desc)
+        self.assertIn("每卡并发 bs-3", desc)
         self.assertEqual(len(svg.findall(".//s:rect", NS)), 2)
 
     def test_glm_common_slo_and_both_endpoints(self):
@@ -60,6 +61,7 @@ class ChartsTest(unittest.TestCase):
         svg = chart({"tables": {"首末 token SLO": rows}})
         desc = svg.find("s:desc", NS).text
         self.assertIn("B · 末 token，10 理论 TPOT", desc)
+        self.assertIn("全局 batch bs-8，TP 2", desc)
         self.assertIn("C。此目标下无可行点", desc)
         self.assertEqual(len(svg.findall(".//s:rect", NS)), 8)
 

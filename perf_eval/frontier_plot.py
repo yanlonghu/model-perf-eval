@@ -3,7 +3,7 @@
 from collections import Counter
 from html import escape
 
-from .chart_axes import linear_ticks, tick_label
+from .chart_axes import batch_size_label, linear_ticks, tick_label
 from .plots import number, positive
 
 COLORS = ("#a22c39", "#14648b", "#08775d", "#7653a4", "#b06413", "#466329", "#ac4779", "#475663")
@@ -108,7 +108,7 @@ def comparison_chart(report):
         for j in marked:
             row = rows[j]
             tooltip = (
-                f"{label}，每卡并发 {row['requests_per_card']}，"
+                f"{label}，每卡并发 {batch_size_label(row['requests_per_card'])}，"
                 f"{number(row['user_tps'])} token/s/用户，{number(row['tokens_per_s_per_card'])} token/s/卡"
             )
             drawing.append(

@@ -4,6 +4,8 @@ from html import escape
 from math import isfinite
 from unicodedata import east_asian_width
 
+from .chart_axes import batch_size_label
+
 
 def positive(value):
     return type(value) in (int, float) and isfinite(value) and value > 0
@@ -85,7 +87,7 @@ def deepseek(tables):
         label = f"TPOT < {number(limit)} ms"
         if positive(rate) and positive(latency) and latency < limit:
             entries.append(
-                (label, rate, f"所选点 TPOT {number(latency)} ms，每卡并发 {row['requests_per_card']}")
+                (label, rate, f"所选点 TPOT {number(latency)} ms，每卡并发 {batch_size_label(row['requests_per_card'])}")
             )
         else:
             entries.append((label, None, "扫描范围内无可行点"))
@@ -124,7 +126,7 @@ def glm(tables):
         if not feasible(row):
             entries.append((label, None, "此目标下无可行点"))
             continue
-        details = f"全局 batch {row['batch']}，TP {row['tp']}"
+        details = f"全局 batch {batch_size_label(row['batch'])}，TP {row['tp']}"
         entries.extend(
             [
                 (label + " · 首 token", row["start_tpot_ms"], details),

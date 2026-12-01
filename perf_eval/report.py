@@ -9,6 +9,7 @@ import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from .chart_axes import batch_size_label
 from .frontier_plot import comparison_chart
 from .optimizer_plot import charts_optimizer
 from .plots import charts
@@ -140,11 +141,28 @@ SPOTLIGHT = {
 }
 
 
-def display(value):
+# Batch sizes are display labels. Counts of tested batches, cards and samples stay numeric.
+BATCH_SIZE_FIELDS = {
+    "batch", "batches", "batch_candidates", "batch_per_card", "global_batch", "replica_batch",
+    "peak_batch", "peak_batch_per_card", "slo_best_batch", "slo_best_batch_per_card",
+    "requests_per_card", "max_requests_per_card_memory", "max_batch", "scan_max_requests",
+    "active_decode_requests", "单卡并发", "假定持续同时解码请求数",
+}
+
+
+def display(value, key=""):
     if value is None:
         return "—"
     if type(value) is bool:
         return "是" if value else "否"
+    if key.startswith("参数 "):
+        # Sweep columns can refer to a nested field or one element of a batch list.
+        key = re.sub(r"\.\d+$", "", key[3:]).rsplit(".", 1)[-1]
+    if key in BATCH_SIZE_FIELDS:
+        if isinstance(value, (int, float)):
+            return batch_size_label(value)
+        if isinstance(value, list):
+            return ", ".join(display(item, key) for item in value)
     if isinstance(value, float):
         return format(value, ",.6g")
     if isinstance(value, (dict, list)):
@@ -152,9 +170,9 @@ def display(value):
     return str(value)
 
 
-def cell(value):
+def cell(value, key=""):
     if not isinstance(value, str):
-        return html.escape(display(value))
+        return html.escape(display(value, key))
     pieces = []
     last = 0
     for match in re.finditer(r"https?://[^\s<>\"。；，）]+", value):
@@ -200,7 +218,7 @@ def render(report):
             cols = [col for col in cols if col != "batch"]
         headers = "".join("<th>" + html.escape(labels.get(k, k)) + "</th>" for k in cols)
         body = "".join(
-            "<tr>" + "".join("<td>" + cell(row.get(k)) + "</td>" for k in cols) + "</tr>"
+            "<tr>" + "".join("<td>" + cell(row.get(k), k) + "</td>" for k in cols) + "</tr>"
             for row in rows[:250]
         )
         limit = (
@@ -216,7 +234,7 @@ def render(report):
         priority = [k + "_per_card" if k in ("peak_batch", "slo_best_batch") else k for k in priority]
 
     def metric(k):
-        return f"<div><dt>{html.escape(labels.get(k, k))}</dt><dd>{cell(summary[k])}</dd></div>"
+        return f"<div><dt>{html.escape(labels.get(k, k))}</dt><dd>{cell(summary[k], k)}</dd></div>"
 
     metrics = "".join(metric(k) for k in priority if k in summary)
     extra = "".join(metric(k) for k in summary if k not in priority)

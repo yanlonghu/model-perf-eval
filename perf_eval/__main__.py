@@ -39,7 +39,7 @@ def main(argv=None):
     pred.add_argument(
         "--batches",
         "--batches-per-card",
-        help="单卡 batch（请求/物理卡），多个数用逗号分隔，例如 0.125,1,4",
+        help="单卡 batch（请求/物理卡），多个值用逗号分隔，例如 bs-0.125,bs-1,bs-16，也可输入纯数字",
     )
     pred.add_argument(
         "--target-ms", dest="latency_target_ms", type=float, help="可选 TPOT 或首 token 延迟目标"
@@ -94,12 +94,12 @@ def main(argv=None):
                     cfg[key] = getattr(args, key)
             if args.batches is not None:
                 try:
-                    loads = [Decimal(n.strip()) for n in args.batches.split(",")]
+                    loads = [Decimal(n.strip().lower().removeprefix("bs-")) for n in args.batches.split(",")]
                     if any(not n.is_finite() or not math.isfinite(n) or n <= 0 for n in loads):
                         raise ValueError
                     cfg["batches"] = [int(n) if n == n.to_integral_value() else float(n) for n in loads]
                 except (InvalidOperation, ValueError, OverflowError):
-                    raise ValueError("--batches 请填写逗号分隔的正整数或小数，例如 0.125,1,4") from None
+                    raise ValueError("--batches 请填写逗号分隔的正整数或小数，例如 bs-0.125,bs-1,bs-16") from None
                 if any(Decimal(str(v)) != n for v, n in zip(cfg["batches"], loads)):
                     raise ValueError("--batches 的小数精度超出可保存范围")
             else:
@@ -143,7 +143,7 @@ def main(argv=None):
         for key, value in result["summary"].items():
             if key == "batch_scope":
                 value = VALUES[value]
-            print(f"  {LABELS.get(key, key)}  {display(value)}")
+            print(f"  {LABELS.get(key, key)}  {display(value, key)}")
         print(f"报告  {report.resolve()}")
     except (ValueError, OSError, RecursionError) as exc:
         print(f"评估失败：{exc}", file=sys.stderr)

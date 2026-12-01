@@ -28,7 +28,7 @@ class FrontierPlotTest(unittest.TestCase):
         self.assertEqual(len(lines[0].get("points").split()), 3)
         self.assertNotEqual(lines[0].get("stroke"), lines[1].get("stroke"))
         text = "".join(figure.itertext())
-        for label in ("EP32 · TP1", "EP64 · TP1", "token/s/用户", "token/s/卡", "131,072", "Verify 6"):
+        for label in ("EP32 · TP1", "EP64 · TP1", "token/s/用户", "token/s/卡", "131,072", "Verify 6", "每卡并发 bs-1，"):
             self.assertIn(label, text)
 
     def test_mismatch_and_no_feasible_curve(self):
