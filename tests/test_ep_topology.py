@@ -34,6 +34,8 @@ class EpTopologyTests(unittest.TestCase):
                         base = theory.Ledger(replace(ds_hw, ep64_phase_floor_us=0), False)
                         for phase in ("dispatch", "combine"):
                             got_us = ledger.transfer(phase, ep, size, 2)
+                            if ep > 1:
+                                self.assertEqual(ledger.communication[-1]["每次跨节点EP下限us"], floor_us)
                             base_us = base.transfer(phase, ep, size, 1)
                             self.assertAlmostEqual(got_us, 2 * max(floor_us, base_us))
                         # The GLM kernel uses seconds. Dispatch and combine have distinct payloads.

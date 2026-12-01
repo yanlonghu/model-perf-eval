@@ -44,4 +44,4 @@ python3 -m unittest discover -s tests -q
 
 ## 网页部署
 
-GitHub Pages 从 `main` 分支的 `docs/` 目录提供站点。网页首次打开会下载固定版本的 Pyodide 运行时，然后在浏览器的 Web Worker 中执行同一套 Python 计算。修改评估代码、场景或界面后运行 `python3 scripts/build_pages.py`，将更新后的静态文件一同提交。首次加载需要访问运行时 CDN；无外网环境可使用本地 Python 版本。
+GitHub Pages 从 `main` 分支的 `docs/` 目录提供站点。网页首次打开会从本站加载固定版本的 Pyodide 运行时，在浏览器的 Web Worker 中执行同一套 Python 计算。修改评估代码、场景或界面后运行 `python3 scripts/build_pages.py`，将更新后的静态文件一同提交。离线环境可使用本地 Python 版本。

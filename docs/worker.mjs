@@ -1,5 +1,5 @@
 // Pinned Pyodide includes CPython and its standard library.
-const runtimeURL='https://cdn.jsdelivr.net/pyodide/v314.0.8/full/';
+const runtimeURL = new URL('./vendor/pyodide-314.0.8/', import.meta.url).href;
 let ready;
 
 async function loadEngine() {
@@ -36,6 +36,6 @@ self.onmessage=async ({data})=>{
     self.postMessage({id:data.id,...JSON.parse(calculate(data.route,data.body))});
   }catch(error){
     console.error(error);
-    self.postMessage({id:data.id,error:'浏览器计算引擎未能运行。请确认可访问 jsDelivr 后重试。'});
+    self.postMessage({id:data.id,error:'浏览器计算引擎未能加载，请刷新页面后重试。'});
   }
 };

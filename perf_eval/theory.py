@@ -150,6 +150,7 @@ class Ledger:
             startup = 30 if remote else 5
         transport = (local / local_bw + remote / h.rdma_gbs) / (eff * 1000)
         op_us = startup + transport
+        phase_floor = 0.0
         if not tp:
             phase_floor = ep_phase_floor_us(participants, h.domain_size, h.ep64_phase_floor_us)
             op_us = max(h.module_floor_us, phase_floor, op_us)
@@ -167,6 +168,7 @@ class Ledger:
                     "域内带宽GB/s": local_bw,
                     "效率": eff,
                     "每次启动us": startup,
+                    "每次跨节点EP下限us": phase_floor,
                     "每次传输us": transport,
                     "每次总us": op_us,
                 }

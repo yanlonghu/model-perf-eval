@@ -15,8 +15,13 @@ def main():
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=ROOT / "docs")
-    out = parser.parse_args().out
+    out = parser.parse_args().out.resolve()
+    vendor = ROOT / "docs" / "vendor"
+    if out.is_relative_to(vendor):
+        parser.error("--out must be outside the bundled runtime directory")
     out.mkdir(parents=True, exist_ok=True)
+    if out != vendor.parent:
+        shutil.copytree(vendor, out / "vendor", dirs_exist_ok=True)
     static = ROOT / "perf_eval" / "static"
     for name in ("style.css", "app.js", "pages.js", "worker.mjs"):
         shutil.copyfile(static / name, out / name)
