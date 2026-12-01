@@ -1,6 +1,7 @@
 """Shared model, device and workload selection for the workbench and CLI."""
 
 from .core import load_json, scenario_file
+from .execution_options import execution_catalog
 from .model_registry import MODELS, PROFILES
 
 DEVICES = {
@@ -40,4 +41,5 @@ def catalog():
         "hardware": choices(DEVICES),
         "stages": choices(STAGES),
         "speculations": choices(STRATEGIES),
+        "execution": execution_catalog(),
     }

@@ -10,6 +10,11 @@ from dataclasses import replace
 from functools import lru_cache
 
 from . import theory
+from .deepinfer_reference import decode_reference
+from .deepseek_execution import (
+    ExpertExecution, HOST_ENGRAM_BYTES, MXFP4_WEIGHT_BYTES, NVFP4_BLOCK_BYTES, NVFP4_SCALAR_BYTES,
+)
+from .execution_options import DEEPINFER_DEVICES, resolve_execution_options
 from .topology import SUPERNODE_DEVICES
 from .glm_kernel import HARDWARE as GLM_HARDWARE
 from .glm_kernel import Assumptions, Draft, Kernel, Model, hot_rank_routes as _busy_routes
@@ -31,6 +36,7 @@ HARDWARE["GB200"] = replace(
 DEEPSEEK = "deepseek-v4.1-flash"
 STRATEGIES = {"none", "mtp", "dspark", "dflash"}
 PREFILL_CHUNK = 1024
+NVFP4_MAX_SEQUENCES = 128
 
 
 def compatible_layout(model, hardware, ep_ranks, tp, mode="none"):
@@ -53,7 +59,11 @@ def compatible_layout(model, hardware, ep_ranks, tp, mode="none"):
     )
 
 
-def expected_output(steps, acceptance):
+def expected_output(steps, acceptance, mode="conditional"):
+    if mode == "per_position":
+        return 1 + steps * acceptance
+    if mode != "conditional":
+        raise ValueError("接受概率口径须为 conditional 或 per_position")
     if steps == 0 or acceptance == 0:
         return 1.0
     if acceptance == 1:
@@ -85,7 +95,8 @@ def _ds_hw(name):
 
 
 def _deepseek_stage(
-    hw, ep, tp, batch, context, q, draft, engram, *, groups=None, head=None, prefill=False, emitted=1
+    hw, ep, tp, batch, context, q, draft, engram, *, groups=None, head=None,
+    prefill=False, emitted=1, execution=None, component_repeats=1
 ):
     dp = ep // tp
     source = math.ceil(batch / ep)
@@ -94,6 +105,8 @@ def _deepseek_stage(
     # TP members for non-attention operators, even at batch=1.
     if prefill:
         source = math.ceil(group * q / tp) / q
+    if execution and execution.quantization == "nvfp4":
+        source = batch  # Engram, mHC and router inputs are replicated across the TP group.
     n_experts, k = (128, 3) if draft else (384, 6)
     loads = None
     if prefill:
@@ -104,6 +117,13 @@ def _deepseek_stage(
         loads = (residents * (1 - (1 - 1 / residents) ** hits), hits)
     elif batch < ep:
         loads = _busy_routes(batch * q, n_experts, k, ep)
+    if execution and execution.quantization == "mxfp4":
+        # Spare experts add physical slots, but a small batch reads only the
+        # selected weights. Occupancy assumes balanced routing among slots.
+        residents = n_experts / ep + math.ceil(32 / ep)
+        hits = loads[1] if loads is not None else source * q * k
+        touched = residents * (1 - (1 - 1 / residents) ** hits)
+        loads = (min(hits, touched), hits)
     return theory._stage(
         theory.Ledger(hw, False),
         source,
@@ -119,17 +139,34 @@ def _deepseek_stage(
         head_positions=head,
         index_read_queries=group * math.ceil(q / 64) if prefill else None,
         emitted_positions=emitted,
+        expert_execution=execution,
+        component_repeats=component_repeats,
     )
 
 
-def _ds_weights(ep, tp, engram):
+def _ds_weights(ep, tp, engram, quantization=None):
+    if quantization == "nvfp4":
+        # Same 48 HF headers as the NVIDIA conversion. Vocabulary, output
+        # attention projections/sinks and shared FFNs are modeled TP-sharded.
+        # The residual covers text norms, replicated Q/KV/input projections,
+        # Engram projections, router, mHC, compressor and indexer tensors.
+        # CPU-resident Engram tables, vision and inactive MTP are excluded.
+        replicated = 1_079_915_968
+        sharded = 2_647_654_400 + 4_702_218_240 + 1_416_960_000
+        routed = 40 * 384 * (NVFP4_BLOCK_BYTES / tp + NVFP4_SCALAR_BYTES)
+        return (replicated + sharded / tp + routed) / 1e9, 0.0
     total = sum(theory._memory(ep, tp, engram).values())
     # mtp.* bytes from the same 48 safetensors headers as the original memory ledger.
     dspark = (7_219_445_760 / ep + 352_665_600 / tp + 360_763_272) / 1e9
-    return total - dspark, dspark
+    target = total - dspark
+    if quantization == "mxfp4":
+        spare_slots = math.ceil(32 / ep)
+        target += 40 * (spare_slots - 1) * MXFP4_WEIGHT_BYTES / 1e9
+        dspark += 3 * spare_slots * MXFP4_WEIGHT_BYTES / 1e9
+    return target, dspark
 
 
-def _ds_prefill(hw, ep, tp, batch, context, engram):
+def _ds_prefill(hw, ep, tp, batch, context, engram, execution=None):
     # CED: L0–19 consume the whole cold prompt. L20–39 replay at most 128
     # suffix tokens. Group equal full chunks at their mean visible prefix.
     enc = [g for g in theory.GROUPS if g[0][0] < 20]
@@ -147,6 +184,8 @@ def _ds_prefill(hw, ep, tp, batch, context, engram):
             False,
             engram,
             groups=enc,
+            execution=execution,
+            component_repeats=full,
             head=0,
             prefill=True,
         )
@@ -163,6 +202,7 @@ def _ds_prefill(hw, ep, tp, batch, context, engram):
                 False,
                 engram,
                 groups=enc,
+                execution=execution,
                 head=0,
                 prefill=True,
             )
@@ -179,7 +219,8 @@ def _ds_prefill(hw, ep, tp, batch, context, engram):
             False,
             engram,
             groups=dec,
-            head=math.ceil(batch / ep),
+            execution=execution,
+            head=batch if execution and execution.quantization == "nvfp4" else math.ceil(batch / ep),
             prefill=True,
         )
     )
@@ -253,7 +294,7 @@ def _alternative_drafter(mode, hardware, d, vocab, ep, tp, batch, context, k, ta
     return total_us / 1000, weights / 1e9, cache / 1e9, scratch / 1e9
 
 
-def model_point(request, ep_ranks, tp, replica_batch):
+def _analytical_point(request, ep_ranks, tp, replica_batch):
     model, hardware, stage = request["model"], request["hardware"], request["stage"]
     mode = request.get("speculation", "none") if stage == "decode" else "none"
     if mode in ("off", "ar"):
@@ -272,11 +313,13 @@ def model_point(request, ep_ranks, tp, replica_batch):
         raise ValueError("投机步数须为正整数，接受概率须在0至1之间")
     if "max_context" in PROFILES[model]:
         validate_model_options(dict(request, speculation=mode, draft_steps=k))
-    tau = expected_output(k, p)
+    tau = expected_output(k, p, request.get("acceptance_mode", "conditional"))
     q = k + 1
     ctx = request["context_tokens"]
     hw = HARDWARE[hardware]
     ep, batch = ep_ranks, replica_batch
+    quantization, mega = resolve_execution_options(dict(request, cards=request.get("cards", ep)), ep, hw.domain_ranks, tp)
+    execution = ExpertExecution(quantization, mega, hw.main_tflops) if quantization else None
     if model == "longcat-2.0":
         from .longcat import point
 
@@ -291,16 +334,17 @@ def model_point(request, ep_ranks, tp, replica_batch):
     if model == DEEPSEEK:
         eng = hardware == "910B" and tp > 1
         ds_hw = _ds_hw(hardware)
-        weights, dspark_weights = _ds_weights(ep, tp, eng)
+        weights, dspark_weights = _ds_weights(ep, tp, eng, quantization)
         length = ctx + k
         kv = local * (890 * length + 40 * min(length, 128) * 528) / 1e9
         if stage == "prefill":
-            target = _ds_prefill(ds_hw, ep, tp, batch, ctx, eng)
+            target = _ds_prefill(ds_hw, ep, tp, batch, ctx, eng, execution)
             scratch = local * min(ctx, PREFILL_CHUNK) * theory.D * 4 * 2 / 1e9
         else:
-            target = sum(_deepseek_stage(ds_hw, ep, tp, batch, ctx, q, False, eng))
+            target = sum(_deepseek_stage(ds_hw, ep, tp, batch, ctx, q, False, eng, execution=execution))
+        target_moe_us = execution.moe_us if execution else 0.0
         if mode == "dspark":
-            draft_ms = sum(_deepseek_stage(ds_hw, ep, tp, batch, ctx, k, True, eng, emitted=tau))
+            draft_ms = sum(_deepseek_stage(ds_hw, ep, tp, batch, ctx, k, True, eng, emitted=tau, execution=execution))
             draft_mem = dspark_weights
             kv += local * 3 * min(length, 128 + k) * 528 / 1e9
             scratch = 4 * math.ceil(batch / ep) * k * theory.V / 1e9
@@ -365,7 +409,29 @@ def model_point(request, ep_ranks, tp, replica_batch):
             if model == DEEPSEEK
             else "冷 Prefill，1024-token 分块和 106 次逻辑层执行"
         )
+    execution_detail = {}
+    if execution:
+        nvfp4 = quantization == "nvfp4"
+        execution_detail = {
+            "quantization_resolved": quantization,
+            "mega_kernel_resolved": "on" if mega else "off",
+            "expert_parallel_ranks": 1 if nvfp4 else ep,
+            "target_moe_ms": target_moe_us / 1000,
+            "draft_moe_ms": (execution.moe_us - target_moe_us) / 1000,
+            "target_routed_expert_bytes_rank": (
+                NVFP4_BLOCK_BYTES / tp + NVFP4_SCALAR_BYTES if nvfp4 else MXFP4_WEIGHT_BYTES
+            ),
+        }
+        if nvfp4:
+            execution_detail["host_engram_gb_node"] = HOST_ENGRAM_BYTES / 1e9
+            # vLLM KV allocation and indexer packing are not byte-validated
+            # on this backend. The common FP8 KV ledger is a capacity proxy.
+            method += (
+                "。vLLM TP4，Engram 在 CPU；随机查表和主机传输延迟未计。"
+                "显存按通用 FP8 KV 公式估算，vLLM 的分页与 Indexer 打包开销待校验"
+            )
     return {
+        **execution_detail,
         "latency_ms": latency,
         "target_ms": target,
         "draft_ms": draft_ms,
@@ -379,3 +445,44 @@ def model_point(request, ep_ranks, tp, replica_batch):
         "capacity_gb_rank": budget,
         "method": method,
     }
+
+def shared_prefix_length(request):
+    """Shared historical KV in the native DeepSeek Decode recipe."""
+    prefix = request.get("shared_prefix_tokens", 0)
+    if type(prefix) is not int or not 0 <= prefix <= request["context_tokens"]:
+        raise ValueError("请求间共享前缀须为不超过上下文长度的非负整数")
+    if prefix and (request["stage"] != "decode" or request["model"] != DEEPSEEK
+                   or request["hardware"] not in DEEPINFER_DEVICES or request.get("quantization") == "nvfp4"):
+        raise ValueError("共享前缀容量估算仅适用于 DeepSeek 的 DeepInfer MXFP4 Decode 配方")
+    return prefix
+
+
+def model_point(request, ep_ranks, tp, replica_batch):
+    """Predict one replica, applying the offline figure only under its published conditions."""
+    prefix = shared_prefix_length(request)
+    if request.get("quantization") == "nvfp4" and replica_batch > NVFP4_MAX_SEQUENCES:
+        raise ValueError("NVIDIA 公开 vLLM 配方每个四卡副本最多 128 个并发请求")
+    point = _analytical_point(request, ep_ranks, tp, replica_batch)
+    if prefix:
+        local = math.ceil(replica_batch / (ep_ranks // tp))
+        # Keep one copy per active Attention DP rank. SWA and draft KV are request-local.
+        shared_gb = (local - 1) * 890 * prefix / 1e9
+        point["kv_gb_rank"] -= shared_gb
+        point["memory_gb_rank"] -= shared_gb
+    point["evidence"] = "analytical"
+    if (request["model"] != DEEPSEEK or request["stage"] != "decode"
+            or request.get("acceptance_mode") != "per_position" or prefix != 126_976):
+        return point
+    match = decode_reference(
+        request["hardware"], ep_ranks, tp, replica_batch, request["context_tokens"],
+        request.get("draft_steps"), request.get("speculation"), point.get("quantization_resolved"),
+        point.get("mega_kernel_resolved"), point["tokens_per_step"],
+    )
+    if match is None:
+        return point
+    # The paper reports end-to-end step time. Keep the separate roofline components
+    # only as diagnostics whose sum belongs to the uncalibrated analytic step.
+    for field in ("latency_ms", "target_ms", "draft_ms", "target_moe_ms", "draft_moe_ms"):
+        if field in point:
+            point["analytical_" + field] = point.pop(field)
+    return {**point, **match, "target_ms": None, "draft_ms": None}

@@ -24,7 +24,7 @@ ENGINES = {
     "pipeline": "pipeline",
 }
 OPTIONS = {
-    "optimizer": "model hardware stage cards context_tokens speculation acceptance draft_steps batch_scope batches latency_target_ms memory_budget_fraction monthly_rent_8_cards utilization",
+    "optimizer": "model hardware stage cards context_tokens shared_prefix_tokens quantization mega_kernel speculation acceptance_mode acceptance draft_steps batch_scope batches latency_target_ms memory_budget_fraction monthly_rent_8_cards utilization",
     "theory": "model hardware ep attention_tp context_tokens requests_per_card scan_max_requests verify_tokens draft_tokens accepted_tokens_per_step kv_bytes_per_request memory_budget_fraction slo_ms hardware_overrides economics",
     "glm": "model assumptions draft context output_tokens max_batch mode tp slo_ms batch_candidates utilization devices hardware_overrides prefill",
     "measured": "stage finance hit_rates cache_model latency_target samples",

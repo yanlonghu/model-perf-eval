@@ -144,5 +144,146 @@
       "value": "dflash",
       "label": "DFlash"
     }
-  ]
+  ],
+  "execution": {
+    "quantization_labels": {
+      "auto": "自动（模型配方）",
+      "mxfp4": "MXFP4 权重 × FP8 激活",
+      "nvfp4": "NVFP4 权重 × NVFP4 激活"
+    },
+    "mega_labels": {
+      "auto": "自动",
+      "on": "开启",
+      "off": "关闭"
+    },
+    "acceptance_labels": {
+      "conditional": "逐步条件通过率",
+      "per_position": "平均草稿接受比例（DeepInfer）"
+    },
+    "evidence_labels": {
+      "analytical": "解析估算",
+      "official_chart_point": "950DT 官方图读数",
+      "official_chart_interpolation": "950DT 官方图插值",
+      "sm100_proxy_point": "SM100 图读数代理",
+      "sm100_proxy_interpolation": "SM100 图插值代理"
+    },
+    "acceptance_by_strategy": {
+      "dspark": [
+        "conditional",
+        "per_position"
+      ]
+    },
+    "default": {
+      "auto": {
+        "mega_kernels": [
+          "auto"
+        ],
+        "note": "沿用该模型的既有权重与算子配方。"
+      }
+    },
+    "models": {
+      "deepseek-v4.1-flash": {
+        "GB200": {
+          "auto": {
+            "shared_prefix": true,
+            "mega_kernels": [
+              "auto",
+              "on",
+              "off"
+            ],
+            "note": "DeepInfer 原始检查点按 MXFP4 路由专家权重、FP8 激活估算。MegaMoE 在同一高速互联域内融合专家计算与通信。",
+            "source": "https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/model_executor/models/v4_modules/mlp.py#L179-L195"
+          },
+          "mxfp4": {
+            "shared_prefix": true,
+            "mega_kernels": [
+              "auto",
+              "on",
+              "off"
+            ],
+            "note": "DeepInfer 原始检查点按 MXFP4 路由专家权重、FP8 激活估算。MegaMoE 在同一高速互联域内融合专家计算与通信。",
+            "source": "https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/model_executor/models/v4_modules/mlp.py#L179-L195"
+          }
+        },
+        "GB300": {
+          "auto": {
+            "shared_prefix": true,
+            "mega_kernels": [
+              "auto",
+              "on",
+              "off"
+            ],
+            "note": "DeepInfer 原始检查点按 MXFP4 路由专家权重、FP8 激活估算。MegaMoE 在同一高速互联域内融合专家计算与通信。",
+            "source": "https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/model_executor/models/v4_modules/mlp.py#L179-L195"
+          },
+          "mxfp4": {
+            "shared_prefix": true,
+            "mega_kernels": [
+              "auto",
+              "on",
+              "off"
+            ],
+            "note": "DeepInfer 原始检查点按 MXFP4 路由专家权重、FP8 激活估算。MegaMoE 在同一高速互联域内融合专家计算与通信。",
+            "source": "https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/model_executor/models/v4_modules/mlp.py#L179-L195"
+          },
+          "nvfp4": {
+            "min_cards": 4,
+            "replica_cards": 4,
+            "tp": 4,
+            "speculations": [
+              "none"
+            ],
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "note": "NVIDIA 转换检查点。每副本 4 张 GB300、TP4、关闭投机，最多 128 个并发请求（平均 32 请求/卡）。Engram 放在 CPU，vLLM 需包含 PR #61530，性能采用解析估算。",
+            "source": "https://huggingface.co/nvidia/DeepSeek-V4.1-Flash-1017-NVFP4/blob/3ae9c0d3fbbea5370bd06e679d22044db15883f1/README.md"
+          }
+        },
+        "950DT": {
+          "auto": {
+            "shared_prefix": true,
+            "mega_kernels": [
+              "auto",
+              "on",
+              "off"
+            ],
+            "note": "DeepInfer 原始检查点按 MXFP4 路由专家权重、FP8 激活估算。MegaMoE 在同一高速互联域内融合专家计算与通信。",
+            "source": "https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/model_executor/models/v4_modules/mlp.py#L179-L195"
+          },
+          "mxfp4": {
+            "shared_prefix": true,
+            "mega_kernels": [
+              "auto",
+              "on",
+              "off"
+            ],
+            "note": "DeepInfer 原始检查点按 MXFP4 路由专家权重、FP8 激活估算。MegaMoE 在同一高速互联域内融合专家计算与通信。",
+            "source": "https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/model_executor/models/v4_modules/mlp.py#L179-L195"
+          }
+        }
+      }
+    },
+    "official_decode_preset": {
+      "cards": 64,
+      "context_tokens": 131072,
+      "shared_prefix_tokens": 126976,
+      "speculation": "dspark",
+      "draft_steps": 3,
+      "acceptance_mode": "per_position",
+      "acceptance": 0.75,
+      "quantization": "mxfp4",
+      "mega_kernel": "on",
+      "stage": "decode",
+      "batches": [
+        8,
+        16,
+        32,
+        64,
+        128,
+        256
+      ]
+    }
+  }
 }

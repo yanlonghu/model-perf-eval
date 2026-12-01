@@ -17,10 +17,20 @@
 <div class="pair"><div><label for="hardware">卡型</label><select id="hardware" required></select></div><div><label for="cards">物理卡数</label><input id="cards" type="number" min="1" step="1" required></div></div>
 <label id="stage-label">推理阶段</label><div id="stage" class="segments" role="radiogroup" aria-labelledby="stage-label"></div>
 <label for="context">上下文长度 <small>token</small></label><input id="context" type="number" min="1" step="1" aria-describedby="context-hint" required><p class="hint" id="context-hint" hidden></p>
+<div id="shared-prefix-field" hidden><label for="shared-prefix">请求间共享前缀 <small>token</small></label>
+<input id="shared-prefix" type="number" min="0" step="1" value="0" aria-describedby="shared-prefix-note">
+<p id="shared-prefix-note" class="hint">独立请求填 0。共享前缀的 KV 按每个 Attention DP 组单独复用。</p></div>
+</div>
+<div class="group">
+<label for="quantization">路由专家量化</label><select id="quantization" aria-describedby="execution-note"></select>
+<label for="mega-kernel">MoE 融合内核 <small>MegaMoE</small></label><select id="mega-kernel" aria-describedby="execution-note"></select>
+<p class="hint" id="execution-note"></p>
+<button type="button" id="official-decode" class="link" hidden>使用 DeepInfer 官方 Decode 条件</button>
 </div>
 <div class="group">
 <label for="speculation">投机类型</label><select id="speculation"></select>
-<div class="pair"><div><label for="acceptance">接收概率 <small>%</small></label><input id="acceptance" type="number" step="any" min="0" max="100"></div><div><label for="draft-steps">投机步数</label><input id="draft-steps" type="number" step="1" min="1" aria-describedby="spec-note"></div></div>
+<div id="acceptance-mode-field" hidden><label for="acceptance-mode">投机接受率口径</label><select id="acceptance-mode"></select></div>
+<div class="pair"><div><label for="acceptance"><span id="acceptance-label">接收概率</span> <small>%</small></label><input id="acceptance" type="number" step="any" min="0" max="100"></div><div><label for="draft-steps">投机步数</label><input id="draft-steps" type="number" step="1" min="1" aria-describedby="spec-note"></div></div>
 <p id="spec-note" class="hint" hidden></p>
 </div>
 <div class="group">

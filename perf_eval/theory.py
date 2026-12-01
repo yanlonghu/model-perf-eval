@@ -112,9 +112,9 @@ class Ledger:
         self.group = ""
         self.repeat = 1
 
-    def op(self, name, flops, io, bf16=False, count=1):
+    def op(self, name, flops, io, bf16=False, count=1, *, peak_tflops=None):
         h = self.hw
-        peak = h.bf16_tflops if bf16 else h.low_tflops
+        peak = peak_tflops or (h.bf16_tflops if bf16 else h.low_tflops)
         c = flops / (peak * 1e6 * h.compute_efficiency)
         m = io / (h.hbm_gbs * 1e3 * h.hbm_efficiency)
         single_us = max(h.module_floor_us, c + m - h.compute_io_overlap * min(c, m))
@@ -213,11 +213,14 @@ def _stage(
     head_positions=None,
     index_read_queries=None,
     emitted_positions=4,
+    expert_execution=None,
+    component_repeats=1,
 ):
     """One critical path. Optional loads support nonuniform batches and chunked Prefill."""
 
     ledger.phase = "DSpark" if draft else "Verify"
     t = requests * q
+    vocab_tp = tp if expert_execution and expert_execution.quantization == "nvfp4" else 1
     group_requests = requests * tp if attention_requests is None else attention_requests
     group_tokens = group_requests * q
     head_tokens = t if head_positions is None else head_positions
@@ -270,26 +273,35 @@ def _stage(
         routes = 3 if draft else 6
         gate_io = (1_311_744 if draft else 3_935_232)
         elapsed += op("MoE门控", 2 * t * experts * D, gate_io, True)
-        shared = op(
-            "共享专家（与dispatch重叠）",
-            2 * t * EXPERT_PARAMS,
-            35_424_000,
-        )
-        dispatch = ledger.transfer("EP Dispatch（与共享专家重叠）", ep, t * routes * D / ep, 1)
-        elapsed += max(shared, dispatch)
         local_experts = experts / ep + (0 if draft else 1)
         hits = t * routes
         if expert_load is not None:
             touched, hits = expert_load
             local_experts = touched
-        elapsed += op(
-            "路由专家",
-            2 * hits * EXPERT_PARAMS,
-            local_experts * 18_800_640,
-        )
-        elapsed += ledger.transfer("EP Combine", ep, t * routes * D * 2 / ep, 1)
+        if expert_execution is not None:
+            expert_us, shared_overlap = expert_execution.layer(
+                ledger, ep, tp, t, group_tokens, experts, routes, local_experts, hits
+            )
+            elapsed += expert_us
+            expert_execution.moe_us += expert_us * len(layers) * component_repeats
+        else:
+            shared = op(
+                "共享专家（与dispatch重叠）",
+                2 * t * EXPERT_PARAMS,
+                35_424_000,
+            )
+            dispatch = ledger.transfer("EP Dispatch（与共享专家重叠）", ep, t * routes * D / ep, 1)
+            elapsed += max(shared, dispatch)
+            elapsed += op(
+                "路由专家",
+                2 * hits * EXPERT_PARAMS,
+                local_experts * 18_800_640,
+            )
+            elapsed += ledger.transfer("EP Combine", ep, t * routes * D * 2 / ep, 1)
+            shared_overlap = min(shared, dispatch)
+        attention_payload = (group_tokens / tp if vocab_tp > 1 else t) * D * 2
         for name in ("Attention AG", "Attention RS"):
-            elapsed += ledger.transfer(name, tp, t * D * 2, 1, True)
+            elapsed += ledger.transfer(name, tp, attention_payload, 1, True)
         group_total += elapsed * len(layers)
         if ledger.record:
             ledger.layers.append(
@@ -299,15 +311,17 @@ def _stage(
                     "重复层数": len(layers),
                     "单层us": elapsed,
                     "层组合计ms": elapsed * len(layers) / 1000,
-                    "共享专家与Dispatch重叠us": min(shared, dispatch),
+                    "共享专家与Dispatch重叠us": shared_overlap,
                 }
             )
     ledger.group, ledger.repeat = "阶段输出", 1
     extra = (
-        op("LM Head", 2 * head_tokens * V * D, 1_323_827_200, True)
+        op("LM Head", 2 * head_tokens * (V // vocab_tp) * D, 1_323_827_200 // vocab_tp, True)
         if head_tokens
         else 0
     )
+    if vocab_tp > 1 and head_tokens:
+        extra += ledger.transfer("分片词表输出 AG", tp, head_tokens * V * 2 / tp, 1, True)
     if draft:
         extra += op(
             "主干到草稿投影",

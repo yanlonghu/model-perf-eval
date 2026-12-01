@@ -17,6 +17,7 @@ from .core import (
     scenario_title,
     sweep,
 )
+from .execution_options import ACCEPTANCE_MODES, MEGA_KERNELS, QUANTIZATIONS, recipes_for
 from .model_registry import PROFILES
 from .report import LABELS, VALUES, display, dump_report
 
@@ -33,8 +34,13 @@ def main(argv=None):
     pred.add_argument(
         "--context", dest="context_tokens", type=int, help="每个请求的上下文长度，单位 token"
     )
+    pred.add_argument("--shared-prefix-tokens", type=int, help="请求间复用的上下文前缀 token 数（默认 0）")
     pred.add_argument("--speculation", choices=STRATEGIES)
-    pred.add_argument("--acceptance", type=float, help="给定前序命中的单步接受概率，0–1")
+    pred.add_argument("--quantization", choices=QUANTIZATIONS, help="路由专家量化格式，按模型与卡型校验")
+    pred.add_argument("--mega-kernel", choices=MEGA_KERNELS, help="单个高速互联域内启用 MegaMoE")
+    pred.add_argument("--acceptance", type=float, help="按指定口径填写的草稿接受比例，0–1")
+    pred.add_argument("--acceptance-mode", choices=ACCEPTANCE_MODES,
+                      help="conditional 为条件通过率，DSpark 的 per_position 为平均草稿接受比例")
     pred.add_argument("--draft-steps", type=int, help="每轮提出的草稿 token 数")
     pred.add_argument(
         "--batches",
@@ -83,9 +89,13 @@ def main(argv=None):
                 "stage",
                 "cards",
                 "context_tokens",
+                "shared_prefix_tokens",
                 "speculation",
                 "acceptance",
                 "draft_steps",
+                "acceptance_mode",
+                "quantization",
+                "mega_kernel",
                 "latency_target_ms",
                 "monthly_rent_8_cards",
                 "utilization",
@@ -111,6 +121,9 @@ def main(argv=None):
                 args.speculation is None
                 and cfg["speculation"] not in PROFILES[cfg["model"]]["speculations"]
             ):
+                cfg["speculation"] = "none"
+            recipe = recipes_for(cfg).get(cfg.get("quantization", "auto"), {})
+            if args.speculation is None and recipe.get("speculations") == ["none"]:
                 cfg["speculation"] = "none"
             if args.stage == "prefill" and args.speculation is None:
                 cfg["speculation"] = "none"

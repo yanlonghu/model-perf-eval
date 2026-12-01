@@ -8,6 +8,8 @@
 
 **Prefill** 图比较不同单卡 batch 下的首 token 计算延迟和单卡输入吞吐，按完整冷输入估算。给出八卡月租与可售利用率后，还可以查看每百万输入或输出 token 的租金成本。月租按 30 天折算，分母包含预算内全部物理卡。
 
+**DeepInfer 官方参照**支持 DeepSeek V4.1 Flash 的 950DT、GB200 和 GB300。选择卡型后，点击「使用 DeepInfer 官方 Decode 条件」可对照 64 卡、128K 上下文、共享前缀 126,976 token、固定 DSpark 三步的结果。TPOT 在 10 ms 内的官方扫描点中，950DT 最高约 8,390 输出 token/s/卡，SM100 约 27,674。GB200 和 GB300 共享 SM100 架构代理。还可调整路由专家量化与 MegaMoE 融合，对比其他配置的解析预测。[测试条件、逐点数据与命令](docs/deepinfer.md)
+
 ## 模型与硬件
 
 | 模型 | 文本推理建模范围 |
@@ -18,7 +20,7 @@
 | Kimi K3 | KDA 与全历史 MLA，以及配套社区草稿 |
 | Kimi K3.1 Pro | KDA 与 Top-2048 稀疏注意力，以及配套社区草稿 |
 
-卡型包括昇腾 910B、910C、950DT 和 NVIDIA H20、H200、GB200、GB300。结果属于理论预测，硬件系数、缓存格式和实际负载的投机接受率都会影响结果。模型参数、适用的投机策略、硬件假设和公开来源在[预测方法](docs/prediction.md)、[并行切分与成本公式](docs/optimizer.md)、[LongCat](docs/models-longcat.md) 和 [Kimi](docs/models-kimi.md) 中列出。
+卡型包括昇腾 910B、910C、950DT 和 NVIDIA H20、H200、GB200、GB300。报告标出各运行点采用的依据。解析估算受硬件系数、缓存格式和实际负载的投机接受率影响。[预测方法](docs/prediction.md) · [并行切分与成本公式](docs/optimizer.md) · [LongCat](docs/models-longcat.md) · [Kimi](docs/models-kimi.md)
 
 大 EP 的通信下限按单个模型副本估算。GB200、GB300 和 950DT 超节点在 EP64 时，每层 Dispatch、Combine 各至少 25 μs，在 EP128 时各至少 50 μs。910B、H20、H200 的对应值为 100 μs 和 200 μs。实际估算还计入启动与数据传输耗时，再与下限取较大值。[专家通信公式与部署假设](docs/optimizer.md#大-ep-下的专家通信)
 

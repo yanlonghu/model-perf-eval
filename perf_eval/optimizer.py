@@ -5,6 +5,8 @@ from decimal import Decimal
 from functools import lru_cache
 
 from . import prediction
+from .deepinfer_reference import reference_data
+from .execution_options import execution_layout_allowed, validate_execution_options
 from .model_registry import PROFILES, validate_model_options
 
 CURVE = "逐 batch 最优配置"
@@ -92,6 +94,8 @@ def normalize(config):
         positive_integer(request.get("draft_steps"), "draft_steps")
         request["speculation"] = strategy
     validate_model_options(request)
+    validate_execution_options(request)
+    request["shared_prefix_tokens"] = prediction.shared_prefix_length(request)
     return request
 
 
@@ -108,11 +112,12 @@ def replica_counts(batch, limit):
 
 def layouts(request):
     """EP and attention TP/DP share ranks within a replica; replicas occupy disjoint cards."""
-    die_per_card = prediction.HARDWARE[request["hardware"]].ranks_per_card
+    hardware = prediction.HARDWARE[request["hardware"]]
+    die_per_card = hardware.ranks_per_card
     max_ranks = min(PROFILES[request["model"]]["experts"], request["cards"] * die_per_card)
     for ep in range(die_per_card, max_ranks + 1, die_per_card):
         for tp in ATTENTION_TPS:
-            if prediction.compatible_layout(
+            if execution_layout_allowed(request, ep, hardware.domain_ranks, tp) and prediction.compatible_layout(
                 request["model"], request["hardware"], ep, tp, request["speculation"]
             ):
                 yield ep, tp, ep // die_per_card
@@ -154,7 +159,8 @@ def candidate(request, batch, ep, tp, replicas, replica_batch, replica_cards, po
     row = empty_row(batch, physical_cards, "ok" if fits else "out_of_memory")
     used = replicas * replica_cards
     row.update(
-        ep=ep,
+        ep=point.get("expert_parallel_ranks", ep),
+        replica_cards=replica_cards,
         tp=tp,
         dp=ep // tp,
         replicas=replicas,
@@ -164,6 +170,9 @@ def candidate(request, batch, ep, tp, replicas, replica_batch, replica_cards, po
         peak_gb_per_rank=peak,
         budget_gb_per_rank=budget,
     )
+    for key in ("quantization_resolved", "mega_kernel_resolved", "host_engram_gb_node", "evidence", "source", "hardware_label"):
+        if key in point:
+            row[key] = point[key]
     if not fits:
         return row
     latency = point["latency_ms"]
@@ -186,7 +195,10 @@ def candidate(request, batch, ep, tp, replicas, replica_batch, replica_cards, po
         cost_cny_per_mtoken=rent / daily_mtokens if rent is not None else None,
         slo_met=(latency <= target) if target is not None else None,
     )
-    for key in ("target_ms", "draft_ms", "tokens_per_step", "verify_positions"):
+    for key in ("target_ms", "draft_ms", "tokens_per_step", "verify_positions", "step_ms",
+                "analytical_target_ms", "analytical_draft_ms", "analytical_latency_ms", "target_moe_ms",
+                "draft_moe_ms", "analytical_target_moe_ms", "analytical_draft_moe_ms",
+                "target_routed_expert_bytes_rank"):
         if key in point:
             row[key] = point[key]
     return row
@@ -222,6 +234,8 @@ def evaluate(config):
             nearest_here = None
             count_here, feasible_here = 0, 0
             for replicas, local_batch in replica_counts(batch, request["cards"] // replica_cards):
+                if request["quantization"] == "nvfp4" and local_batch > prediction.NVFP4_MAX_SEQUENCES:
+                    continue
                 point = predict(ep, tp, local_batch)
                 if point.get("method"):
                     methods.add(point["method"])
@@ -272,9 +286,13 @@ def evaluate(config):
             "cards",
             "batch_scope",
             "context_tokens",
+            "shared_prefix_tokens",
             "speculation",
             "draft_steps",
             "acceptance",
+            "acceptance_mode",
+            "quantization",
+            "mega_kernel",
             "latency_target_ms",
             "memory_budget_fraction",
             "monthly_rent_8_cards",
@@ -308,7 +326,7 @@ def evaluate(config):
         "显存按最忙 rank 与可用预算比较。SLO 使用 ≤ 指定毫秒数。超出目标的可行预测点保留在曲线上。",
     ]
     ep64_us = prediction.HARDWARE[request["hardware"]].ep64_phase_floor_us
-    if ep64_us:
+    if ep64_us and request["quantization"] != "nvfp4":
         summary["ep64_phase_floor_us"] = ep64_us
         notes.append(
             f"每个副本的 EP 超过 8 时，Dispatch 和 Combine 的单次拓扑下限均为 {ep64_us:g} μs × EP / 64。"
@@ -345,7 +363,9 @@ def evaluate(config):
             notes.append("部署权重索引 " + profile[index])
     if request["stage"] == "decode" and request["speculation"] != "none":
         notes.append(
-            "p 为给定前序候选均已接受时下一个候选通过的条件概率，K 为草稿步数。每轮含一个主模型保底输出，期望有效输出为 1 + p + … + pᴷ。"
+            "p 是 K 个固定草稿位置中平均接受的比例。每轮含一个主模型保底输出，期望输出为 1 + K × p。"
+            if request["acceptance_mode"] == "per_position" else
+            "p 为前序候选均已接受时下一个候选通过的条件概率，K 为草稿步数。每轮期望输出为 1 + p + … + pᴷ。"
         )
     if request["stage"] == "decode":
         notes.append(
@@ -355,9 +375,32 @@ def evaluate(config):
         notes.append(
             "Prefill 处理整批冷输入，计算到首 token 的模型时间。单卡输入吞吐 = 单卡 batch × 输入长度 × 1000 ÷ TTFT_ms。排队、网络与上游服务时间需单独测量。"
         )
+    tables = {CURVE: winners, "扫描范围内的推荐运行点": recommended, CANDIDATES: representatives}
+    reference = reference_data(request["hardware"]) if request["model"] == prediction.DEEPSEEK else None
+    if reference:
+        stage = request["stage"]
+        benchmark = reference[stage]
+        is_proxy = reference["hardware_proxy"]
+        summary["reference_hardware"] = reference["hardware_label"] + ("（GB 系列代理）" if is_proxy else "")
+        summary["reference_source"] = benchmark["source"]
+        conditions = benchmark["conditions"]
+        summary["reference_conditions"] = conditions
+        if stage == "decode":
+            notes.append("DeepInfer 离线 Decode 图采用单副本 EP64 / DP64 / TP1、128 Ki 上下文（126,976 token 共享前缀）、固定 DSpark 3 步、平均接受比例 75%、每步输出 3.25。只有匹配的单副本时延使用原图或区间插值；吞吐与租金按当前卡池重新核算。")
+        else:
+            notes.append("DeepInfer Prefill 图的吞吐按非缓存输入 token 计量，时延是分块调度的单步时间。当前预测曲线计算整批冷输入的 TTFT。")
+        notes.append("DeepInfer 原始图（离线读图近似值） " + benchmark["source"])
+        tables["DeepInfer 官方参照"] = [
+            {**row, "hardware_label": reference["hardware_label"], "source": benchmark["source"]}
+            for row in benchmark["points"]
+        ]
+    if request["shared_prefix_tokens"]:
+        notes.append("共享的历史前缀在每个 Attention DP rank 内保留一份。容量按 890 字节/历史 token 估算，滑窗和草稿缓存仍按请求计。解析时延按原上下文长度计算。")
+    if request["quantization"] == "nvfp4":
+        notes[1] = "NVIDIA NVFP4 配方使用四卡 TP4，专家张量在四个 rank 间切分，专家并行 EP1、Attention DP1。搜索按四卡独立副本分配预算，每副本最多 128 个并发请求。"
     return {
         "title": request.get("title", "模型并行配置寻优"),
         "summary": summary,
-        "tables": {CURVE: winners, "扫描范围内的推荐运行点": recommended, CANDIDATES: representatives},
+        "tables": tables,
         "notes": notes,
     }

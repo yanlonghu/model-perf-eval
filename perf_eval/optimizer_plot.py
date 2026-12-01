@@ -4,6 +4,8 @@ import math
 from html import escape
 
 from .chart_axes import batch_size_label, batch_ticks, linear_ticks, tick_label
+from .deepinfer_reference import BASE_URL
+from .execution_options import EVIDENCE_LABELS
 
 
 def _finite(value):
@@ -199,6 +201,8 @@ def _speed_chart(rows, batch_label, empty_text, *, costs=False):
             f"{_point_batch(row, batch_label)} · 单用户输出速度 {_format(_user_speed(row))} token/s/用户"
             f" · {y_name} {_format(row[metric])} {unit} · TPOT {_format(row['latency_ms'])} ms"
         )
+        if row.get("evidence") in EVIDENCE_LABELS:
+            hover += " · " + EVIDENCE_LABELS[row["evidence"]]
         face = "white" if row.get("slo_met") is False else color
         markers.append(
             f'<circle cx="{xx:.2f}" cy="{yy:.2f}" r="3.5" data-batch="{batch}" fill="{face}" stroke="{color}" stroke-width="1.5"><title>{escape(hover)}</title></circle>'
@@ -231,6 +235,36 @@ def _speed_chart(rows, batch_label, empty_text, *, costs=False):
         f'<section class="opt-relation">{heading_html}'
         f'<svg role="img" aria-label="{heading}" data-metric="{identifier}" '
         f'viewBox="0 0 716 276" xmlns="http://www.w3.org/2000/svg">{"".join(content)}</svg></section>'
+    )
+
+
+def _reference_table(report, is_decode):
+    points = report["tables"].get("DeepInfer 官方参照")
+    if not points:
+        return ""
+    summary = report["summary"]
+    conditions = summary["reference_conditions"]
+    if is_decode:
+        fields = (("batch_per_card", "单卡 batch"), ("user_tokens_per_s", "token/s/用户"),
+                  ("latency_ms", "TPOT（ms）"), ("tokens_per_s_per_card", "输出 token/s/卡"))
+        detail = "64 卡，EP64 / DP64 / TP1，128 Ki 上下文，126,976 token 共享前缀，4,096 token 独有后缀，384 + 64 个路由专家，DSpark 固定 3 步，平均接受 75%（3.25 token/步），MXFP4 × FP8，MegaMoE。"
+    else:
+        fields = (("token_budget_per_dp_rank", "每 DP rank 的输入 token 预算"),
+                  ("step_ms", "每步耗时（ms）"), ("noncached_input_tokens_per_s_per_card", "非缓存输入 token/s/卡"))
+        ep = conditions["ep"]
+        detail = f"{ep} 卡，EP{ep} / DP{ep}，128 Ki 上下文，126,976 token 共享前缀，4,096 token 独有后缀，384 + 32 个路由专家，重放 140 个 token。图中单步处理一批输入分块，整请求 TTFT 另计。"
+    family = escape(summary["reference_hardware"])
+    heads = "".join(f"<th>{label}</th>" for _, label in fields)
+    body = "".join("<tr>" + "".join(f"<td>{_format(point[key])}</td>" for key, _ in fields) + "</tr>" for point in points)
+    source = summary["reference_source"]
+    link = (
+        f'<a href="{escape(source, quote=True)}" target="_blank" rel="noopener noreferrer">DeepSeek 原始图</a>'
+        if source.startswith(BASE_URL + "/doc/images/") else ""
+    )
+    return (
+        f'<details class="opt-fold" data-official-reference><summary>DeepInfer 官方参照 · {family}</summary>'
+        f'<p>{detail} 数值为离线曲线读图近似值。{link}</p>'
+        f'<div style="overflow:auto"><table><thead><tr>{heads}</tr></thead><tbody>{body}</tbody></table></div></details>'
     )
 
 
@@ -310,4 +344,4 @@ def charts_optimizer(report):
         html += f'<details class="opt-fold"><summary>按{batch_label} 查看 TPOT 与单卡吞吐</summary><div class="opt-plot-grid">{panels}</div>{legends_html}</details>'
     else:
         html += f'<div class="opt-plot-grid">{panels}</div>{legends_html}{cost}{cost_basis}'
-    return html + "</div>"
+    return html + _reference_table(report, is_decode) + "</div>"

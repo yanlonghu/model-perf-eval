@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 
 from .chart_axes import tick_label
 from .frontier_plot import comparison_chart
+from .execution_options import EVIDENCE_LABELS
 from .optimizer_plot import charts_optimizer
 from .plots import charts
 
@@ -34,7 +35,28 @@ LABELS = {
     "slo_met": "满足延迟目标",
     "speculation": "投机方法",
     "draft_steps": "草稿步数",
-    "acceptance": "逐步条件接受率",
+    "acceptance": "草稿接受概率或比例",
+    "acceptance_mode": "接受率口径",
+    "quantization": "专家量化配方",
+    "mega_kernel": "MegaMoE 设置",
+    "quantization_resolved": "实际专家量化配方",
+    "mega_kernel_resolved": "实际 MegaMoE",
+    "host_engram_gb_node": "每节点 CPU Engram（GB）",
+    "source": "来源",
+    "target_moe_ms": "主模型 MoE（ms/步）",
+    "draft_moe_ms": "草稿 MoE（ms/步）",
+    "analytical_target_moe_ms": "解析主模型 MoE（ms/步）",
+    "analytical_draft_moe_ms": "解析草稿 MoE（ms/步）",
+    "target_routed_expert_bytes_rank": "本 rank 每个主路由专家的权重字节",
+    "hardware_label": "参考硬件",
+    "reference_hardware": "官方参照硬件",
+    "shared_prefix_tokens": "请求间共享前缀（token）",
+    "reference_source": "DeepInfer 原始图",
+    "reference_conditions": "DeepInfer 离线条件",
+    "replica_cards": "每副本物理卡数",
+    "analytical_target_ms": "解析主模型估算（ms/步）",
+    "analytical_draft_ms": "解析草稿估算（ms/步）",
+    "analytical_latency_ms": "校准前解析 TPOT（ms）",
     "monthly_rent_8_cards": "八卡月租金（元/30天）",
     "rent_per_card_day": "单卡日租金（元）",
     "cost_cny_per_mtoken": "每百万 token 租金成本（元）",
@@ -106,6 +128,10 @@ LABELS = {
     "batch": "全池 batch",
 }
 VALUES = {
+    **EVIDENCE_LABELS,
+    "auto": "自动", "on": "开启", "off": "关闭",
+    "conditional": "逐步条件通过率", "per_position": "平均草稿接受比例",
+    "mxfp4": "MXFP4 权重 × FP8 激活", "nvfp4": "NVFP4 权重 × NVFP4 激活",
     "per_card": "单卡 batch（请求/物理卡）",
     "global": "全池并发（请求）",
     "theoretical": "理论估算",
@@ -213,6 +239,8 @@ def render(report):
         labels = {**LABELS, "cost_cny_per_mtoken": "元/百万输出 token"}
     sections = []
     for name, rows in report["tables"].items():
+        if engine == "optimizer" and name == "DeepInfer 官方参照":
+            continue  # Rendered beside the curves, with the original conditions and source.
         cols = columns(rows)
         if "每次EP拓扑下限us" in cols:
             cols = [col for col in cols if col != "每次跨节点EP下限us"]

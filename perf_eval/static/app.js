@@ -97,11 +97,51 @@ function stageValue(){return document.querySelector('[name=stage]:checked')?.val
 function modelProfile(){
   return metadata.models.find(entry=>entry.value===$('model').value);
 }
+function deviceRecipes(){
+  return metadata.execution.models[$('model').value]?.[$('hardware').value]??metadata.execution.default;
+}
+function configureSelect(id,labels,values,preferred){
+  const select=$(id);
+  const selection=values.includes(preferred)?preferred:values[0];
+  select.replaceChildren(...values.map(value=>new Option(labels[value],value)));
+  select.value=selection;
+  select.disabled=values.length===1;
+}
+function syncExecution(quant=$('quantization').value,mega=$('mega-kernel').value){
+  const meta=metadata.execution,recipes=deviceRecipes();
+  const cards=$('cards').valueAsNumber;
+  const formats=Object.keys(recipes).filter(key=>!recipes[key].min_cards||cards>=recipes[key].min_cards);
+  configureSelect('quantization',meta.quantization_labels,formats,quant);
+  const recipe=recipes[$('quantization').value];
+  configureSelect('mega-kernel',meta.mega_labels,
+    recipe.mega_kernels.filter(value=>value!=='on'||cards>1),mega);
+  const note=$('execution-note');
+  note.replaceChildren(document.createTextNode(recipe.note));
+  if(recipe.source){
+    const a=document.createElement('a');
+    a.textContent='配方来源';a.href=recipe.source;a.target='_blank';a.rel='noopener noreferrer';
+    note.append(' ',a);
+  }
+  $('official-decode').hidden=recipes===meta.default;
+}
 function availableStrategies(){
   const supported=modelProfile()?.speculations;
-  return metadata.speculations.filter(entry=>!supported||supported.includes(entry.value));
+  const runtime=deviceRecipes()[$('quantization').value]?.speculations;
+  return metadata.speculations.filter(entry=>(!supported||supported.includes(entry.value))&&
+    (!runtime||runtime.includes(entry.value)));
+}
+function syncSharedPrefix(){
+  const field=$('shared-prefix'),group=$('shared-prefix-field');
+  const recipe=deviceRecipes()[$('quantization').value];
+  group.hidden=stageValue()!=='decode'||!recipe?.shared_prefix;
+  field.disabled=group.hidden;field.required=!group.hidden;
+  if(group.hidden)field.value='0';
+  const context=$('context').valueAsNumber;
+  if(Number.isSafeInteger(context)&&context>0)field.max=String(context);
+  else field.removeAttribute('max');
 }
 function syncContext(){
+  syncSharedPrefix();
   const max=modelProfile()?.max_context;
   const field=$('context'),hint=$('context-hint');
   hint.hidden=!Number.isSafeInteger(max);
@@ -125,6 +165,11 @@ function syncDraft(){
   strategy.value=pre?'none':chosen;
   strategy.disabled=pre;
   const active=!pre&&chosen!=='none';
+  const modes=active?(metadata.execution.acceptance_by_strategy[chosen]??['conditional']):['conditional'];
+  configureSelect('acceptance-mode',metadata.execution.acceptance_labels,modes,$('acceptance-mode').value);
+  $('acceptance-mode-field').hidden=modes.length<2;
+  const meanAcceptance=$('acceptance-mode').value==='per_position';
+  $('acceptance-label').textContent=meanAcceptance?'平均接受比例':'接收概率';
   const acceptance=$('acceptance'),steps=$('draft-steps');
   if(!active&&!acceptance.disabled){
     savedDraftInputs={acceptance:acceptance.value,steps:steps.value};
@@ -149,7 +194,9 @@ function syncDraft(){
     if(Number.isSafeInteger(maxSteps))notes.push('每轮最多提出 '+maxSteps+' 个草稿 token。');
     const legacyProxy=['deepseek-v4.1-flash','glm-5.4'].includes(model)&&(chosen==='mtp'||chosen==='dflash'||(chosen==='dspark'&&model==='glm-5.4'));
     if(legacyProxy)notes.push('草稿结构按配方估算。');
-    if(active)notes.push('接收概率是各位置在前序均命中时的通过率。');
+    if(active)notes.push(meanAcceptance
+      ?'平均接受比例 = 已接受草稿数 ÷ 已提出草稿数。每步产出 = 1 + 步数 × 比例。'
+      :'接收概率是各位置在前序均命中时的通过率。');
   }
   const note=$('spec-note');note.textContent=notes.join(' ');note.hidden=!notes.length;
 }
@@ -163,7 +210,11 @@ function defaults(){
   useDefaultBatches=true;syncBatchDefaults();$('latency-target').value=c.latency_target_ms??'';
   $('rent-8card').value=c.monthly_rent_8_cards??'';
   $('utilization').value=(c.utilization??0.5)*100;
+  $('shared-prefix').value=c.shared_prefix_tokens??0;
+  syncExecution(c.quantization??'auto',c.mega_kernel??'auto');
   strategyByModel.clear();strategyByModel.set(c.model,c.speculation);savedDraftInputs=null;syncDraft();
+  if(!$('acceptance-mode').disabled)$('acceptance-mode').value=c.acceptance_mode??'conditional';
+  syncDraft();
 }
 function syncBatchDefaults(){
   const cards=$('cards').valueAsNumber;
@@ -177,14 +228,19 @@ function configFromForm(){
   if(batches.some(n=>!Number.isFinite(n)||n<=0))throw Error('单卡 batch 须为正数，多个值用逗号分隔。');
   // The server validates the exact decimal product with the physical card count.
   const stage=stageValue(),strategy=stage==='prefill'?'none':$('speculation').value;
+  const prefix=$('shared-prefix').disabled?0:$('shared-prefix').valueAsNumber;
+  if(!Number.isSafeInteger(prefix)||prefix<0||prefix>$('context').valueAsNumber)
+    throw Error('请求间共享前缀须为 0 到上下文长度之间的整数。');
   const target=$('latency-target').value===''?null:$('latency-target').valueAsNumber;
   if(target!==null&&!(target>0))throw Error('延迟目标须大于 0 ms。');
   const rent=$('rent-8card').value===''?null:$('rent-8card').valueAsNumber;
   const utilization=$('utilization').valueAsNumber/100;
   if(!(utilization>0&&utilization<=1))throw Error('全天可售利用率须大于 0%，最高为 100%。');
   return {...metadata.defaults,monthly_rent_8_cards:rent,utilization,model:$('model').value,hardware:$('hardware').value,stage,
-    cards:$('cards').valueAsNumber,context_tokens:$('context').valueAsNumber,
-    speculation:strategy,acceptance:strategy==='none'?0:$('acceptance').valueAsNumber/100,
+    cards:$('cards').valueAsNumber,context_tokens:$('context').valueAsNumber,shared_prefix_tokens:prefix,
+    quantization:$('quantization').value,mega_kernel:$('mega-kernel').value,
+    acceptance_mode:$('acceptance-mode').value,speculation:strategy,
+    acceptance:strategy==='none'?0:$('acceptance').valueAsNumber/100,
     draft_steps:strategy==='none'?0:$('draft-steps').valueAsNumber,
     batch_scope:'per_card',batches:Array.from(new Set(batches)).sort((a,b)=>a-b),latency_target_ms:target};
 }
@@ -217,20 +273,32 @@ function showPerformance(r,doc){
   $('curves').replaceChildren(document.importNode(result,true));
   $('res-title').textContent=decode?'Decode 性能曲线':'Prefill 性能曲线';
   const strategy=fieldLabel(metadata.speculations,cfg.speculation);
-  const specText=decode?(cfg.speculation==='none'?'关闭投机':strategy+' · 接收概率 '+fmt(cfg.acceptance*100)+'% · '+cfg.draft_steps+' 步'):'冷输入';
-  $('condition').textContent=['理论预测',fieldLabel(metadata.models,cfg.model),cfg.cards+' × '+cfg.hardware,fmt(cfg.context_tokens)+' token',specText].join('  ·  ');
+  const execution=metadata.execution;
+  const acceptanceLabel=execution.acceptance_labels[cfg.acceptance_mode??'conditional'];
+  const specText=decode?(cfg.speculation==='none'?'关闭投机':strategy+' · '+acceptanceLabel+' '+fmt(cfg.acceptance*100)+'% · '+cfg.draft_steps+' 步'):'冷输入';
+  const conditions=[fieldLabel(metadata.models,cfg.model),cfg.cards+' × '+cfg.hardware,fmt(cfg.context_tokens)+' token',specText];
+  const hasRecipes=!!execution.models[cfg.model]?.[cfg.hardware];
+  if(decode&&execution.models[cfg.model]?.[cfg.hardware]?.[cfg.quantization??'auto']?.shared_prefix)conditions.push('共享前缀 '+fmt(cfg.shared_prefix_tokens??0)+' token');
+  if(hasRecipes)conditions.push('量化 '+execution.quantization_labels[cfg.quantization??'auto'],
+    'MegaMoE '+execution.mega_labels[cfg.mega_kernel??'auto']);
+  $('condition').textContent=conditions.join('  ·  ');
   $('condition').hidden=false;
   const epNote = $('ep-latency-note'), ep64 = r.summary.ep64_phase_floor_us;
-  epNote.hidden = !(ep64 > 0);
+  epNote.hidden = !(ep64 > 0)||cfg.quantization==='nvfp4';
   epNote.textContent = epNote.hidden ? '' :
     `每个 MoE 层的 Dispatch 和 Combine 分别计时。按每个副本的 EP 规模，EP64 每次至少 ${ep64} μs，EP128 每次至少 ${2 * ep64} μs。`;
+  $('selection-note').textContent=cfg.quantization==='nvfp4'
+    ?'每个副本使用 4 张 GB300，TP4、EP1、Attention DP1。Engram 由 CPU 承载，解析时延未计入主机查表与传输。'
+    :'每个 batch 选显存预算内单卡吞吐最高的配置，吞吐分母包含全部预算卡。DP 为单个模型副本内的 Attention DP。';
   $('batches').value=cfg.batches.join(', ');
   showRecommendation(r,cfg,decode);
   const rows=r.tables['逐 batch 最优配置'];
   $('feasible-count').textContent=rows.filter(p=>p.status==='ok').length+' / '+rows.length+' 个 batch 可行';
   const head=['单卡 batch','全局并发',decode?'TPOT (ms)':'TTFT (ms)'];
   if(decode)head.push('输出 token/s/用户');
-  head.push(decode?'输出 token/s/卡':'输入 token/s/卡',decode?'元/百万输出 token':'元/百万输入 token','EP','TP','DP','副本数','使用卡数','预测结果');
+  head.push(decode?'输出 token/s/卡':'输入 token/s/卡',decode?'元/百万输出 token':'元/百万输入 token','EP','TP','DP','副本数','使用卡数');
+  if(hasRecipes)head.push('路由专家量化','MegaMoE','预测依据');
+  head.push('预测结果');
   const tr=document.createElement('tr');
   for(const value of head){const th=document.createElement('th');th.textContent=value;th.scope='col';tr.append(th);}
   const table=$('winners');table.tHead.replaceChildren(tr);
@@ -241,7 +309,10 @@ function showPerformance(r,doc){
     const row=document.createElement('tr');
     const values=[p.batch_per_card,fmt(p.global_batch,0),fmt(p.latency_ms,3)];
     if(decode)values.push(fmt(p.user_tokens_per_s));
-    values.push(fmt(p.tokens_per_s_per_card),fmt(p.cost_cny_per_mtoken,4),p.ep,p.tp,p.dp,p.replicas,p.used_cards,statusText);
+    values.push(fmt(p.tokens_per_s_per_card),fmt(p.cost_cny_per_mtoken,4),p.ep,p.tp,p.dp,p.replicas,p.used_cards);
+    if(hasRecipes)values.push(execution.quantization_labels[p.quantization_resolved],
+      execution.mega_labels[p.mega_kernel_resolved],execution.evidence_labels[p.evidence]);
+    values.push(statusText);
     for(const [index,value] of values.entries()){
       const isStatus=index===values.length-1;
       const td=document.createElement('td');td.textContent=ok||index<2||isStatus?(value??'—'):'—';
@@ -303,12 +374,28 @@ async function openMode(next){
 }
 $('prediction-form').addEventListener('submit',e=>{e.preventDefault();run();});
 $('config-inputs').addEventListener('input',dirty);
-$('cards').addEventListener('input',syncBatchDefaults);
+$('cards').addEventListener('input',()=>{syncBatchDefaults();syncExecution();syncDraft();});
 $('batches').addEventListener('input',()=>{useDefaultBatches=false;});
-$('model').addEventListener('change',syncDraft);
+for(const id of ['model','hardware','quantization']){
+  $(id).addEventListener('change',()=>{syncExecution();syncDraft();});
+}
+$('acceptance-mode').addEventListener('change',syncDraft);
+$('official-decode').onclick=()=>{
+  const p=metadata.execution.official_decode_preset;
+  $('cards').value=p.cards;$('context').value=p.context_tokens;$('shared-prefix').value=p.shared_prefix_tokens;
+  document.querySelectorAll('[name=stage]').forEach(r=>{r.checked=r.value===p.stage;});
+  syncExecution(p.quantization,p.mega_kernel);
+  strategyByModel.set($('model').value,p.speculation);syncDraft();
+  $('acceptance-mode').value=p.acceptance_mode;$('acceptance').value=p.acceptance*100;
+  $('draft-steps').value=p.draft_steps;syncDraft();
+  useDefaultBatches=false;$('batches').value=p.batches.join(', ');$('latency-target').value='';
+  dirty();
+  status('已载入 64 卡、128K 上下文（共享 124K 前缀）、DSpark 3 步、平均接受比例 75%。运行后可对照固定 EP64 参照与搜索结果。');
+};
 $('stage').addEventListener('change',syncDraft);
 $('speculation').addEventListener('change',()=>{strategyByModel.set($('model').value,$('speculation').value);syncDraft();});
 $('draft-steps').addEventListener('input',syncContext);
+$('context').addEventListener('input',syncSharedPrefix);
 $('reset-input').onclick=()=>{defaults();revision++;if(requested){runningId++;setRunning(false);}run();};
 $('tab-predict').onclick=()=>openMode('predict');$('tab-history').onclick=()=>openMode('history');
 $('run').onclick=run;$('preset').onchange=choose;
