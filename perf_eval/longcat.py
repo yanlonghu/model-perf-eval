@@ -3,6 +3,7 @@ import math
 
 from .model_registry import PROFILES
 from .profile_ops import Ops
+from .routed_precision import expert_cost
 
 
 def _sum_capped(length, cap):
@@ -12,7 +13,8 @@ def _sum_capped(length, cap):
 
 
 class _LongCat:
-    def __init__(self, hw, ep, tp, batch):
+    def __init__(self, hw, ep, tp, batch, routed_cost=None):
+        self.routed_cost = routed_cost
         self.profile = PROFILES["longcat-2.0"]
         self.a = self.profile["architecture"]
         self.kind = "INT8" if hw.precision == "INT8" else "FP8"
@@ -74,13 +76,16 @@ class _LongCat:
                               self.bf16_peak))
         touched, hits = _busy_routes(self.batch * q, experts, real, self.ep)
         width = a["expert_width"]
-        expert = o.group(o.op(6 * hits * d * width,
-                              touched * self.w["real_expert"] + hits * (4 * d + 6 * width),
-                              self.w8_peak))
+        cost = self.routed_cost
+        weight_bytes = cost.weight_bytes if cost else self.w["real_expert"]
+        activation_io = cost.activation_io if cost else 4 * d + 6 * width
+        expert = o.group(o.op(6 * hits * d * width, touched * weight_bytes + hits * activation_io,
+                              cost.peak_tflops if cost else self.w8_peak))
         # Each unique input is dispatched just once even when its attention was TP-sharded.
         sender_hits = math.ceil(self.batch / self.ep) * q * real
         network = o.ep(self.ep, max(sender_hits, hits) * 2 * d)
-        return router + 2 * network + expert
+        dispatch = o.ep(self.ep, max(sender_hits, hits) * cost.dispatch_bytes) if cost else network
+        return router + dispatch + network + expert
 
     def trunk(self, q, visible, selected):
         o, a, d = self.ops, self.a, self.d
@@ -122,6 +127,9 @@ class _LongCat:
     def memory(self, length, active_q, mode, prefill):
         w, a = self.w, self.a
         target = w["target_ep"] / self.ep + w["target_tp"] / self.tp + w["target_replicated"]
+        if self.routed_cost:
+            slots = a["blocks"] * self.profile["experts"] / self.ep
+            target += slots * (self.routed_cost.weight_bytes - w["real_expert"])
         use_mtp = int(mode == "mtp")
         draft = use_mtp * (w["draft_tp"] / self.tp + w["draft_replicated"])
         stored_layers = a["blocks"] * a["sub_layers"] + use_mtp
@@ -136,8 +144,10 @@ class _LongCat:
         return [b / 1e9 for b in (target, draft, kv, scratch)]
 
 
-def point(config, hw, ep, tp, batch, mode, steps, tau):
-    kernel = _LongCat(hw, ep, tp, batch)
+def point(config, hw, ep, tp, batch, mode, steps, tau, quantization=None):
+    shape = PROFILES["longcat-2.0"]["architecture"]
+    cost = expert_cost(quantization, config["hardware"], hw, shape["hidden"], shape["expert_width"]) if quantization else None
+    kernel = _LongCat(hw, ep, tp, batch, cost)
     ctx = config["context_tokens"]
     prefill = config["stage"] == "prefill"
     if mode not in kernel.profile["speculations"] or (mode == "mtp" and not 1 <= steps <= 3):

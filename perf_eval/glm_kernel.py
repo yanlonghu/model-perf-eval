@@ -104,9 +104,10 @@ def hot_rank_routes(positions, experts, topk, ranks):
 
 
 class Kernel:
-    def __init__(self, model, device, assumptions, draft, tp, route_load=hot_rank_routes):
+    def __init__(self, model, device, assumptions, draft, tp, route_load=hot_rank_routes, routed_cost=None):
         self.m, self.hw, self.a, self.draft, self.tp = model, device, assumptions, draft, tp
         self.route_load = route_load
+        self.routed_cost = routed_cost
         m = model
         self.attn = (
             m.d * m.q
@@ -145,7 +146,7 @@ class Kernel:
         )
         return max(baseline, ep_phase_floor_us(n, hw.domain_ranks, hw.ep64_phase_floor_us) * 1e-6)
 
-    def moe(self, batch, q, experts, topk, shared, peak, weight_bytes):
+    def moe(self, batch, q, experts, topk, shared, peak, weight_bytes, *, routed_cost=None):
         m, hw, n = self.m, self.hw, self.a.ranks
         t = math.ceil(batch / n) * q
         gate = m.d * experts
@@ -160,10 +161,12 @@ class Kernel:
         resident, hits = experts / n, t * topk
         if batch < n:
             resident, hits = self.route_load(batch * q, experts, topk, n)
-        routed = self.work(
-            2 * hits * self.expert, resident * self.expert * weight_bytes + 4 * hits * m.d, peak
-        )
-        return router + max(shared_time, self.ep_comm(t, topk, 1)) + routed + self.ep_comm(t, topk, 2)
+        weight_io = routed_cost.weight_bytes if routed_cost else self.expert * weight_bytes
+        activation_io = routed_cost.activation_io if routed_cost else 4 * m.d
+        routed = self.work(2 * hits * self.expert, resident * weight_io + hits * activation_io,
+                           routed_cost.peak_tflops if routed_cost else peak)
+        dispatch_bpe = routed_cost.dispatch_bytes / m.d if routed_cost else 1
+        return router + max(shared_time, self.ep_comm(t, topk, dispatch_bpe)) + routed + self.ep_comm(t, topk, 2)
 
     def target(self, batch, context, q):
         m, hw, n = self.m, self.hw, self.a.ranks
@@ -199,7 +202,7 @@ class Kernel:
         dense = self.work(
             2 * group * self.ffn, self.ffn * hw.main_weight_bytes + group * m.d * 4, hw.main_tflops
         )
-        routed = self.moe(batch, q, m.experts, m.topk, m.shared, hw.main_tflops, hw.main_weight_bytes)
+        routed = self.moe(batch, q, m.experts, m.topk, m.shared, hw.main_tflops, hw.main_weight_bytes, routed_cost=self.routed_cost)
         head = self.work(2 * owner * self.head, 2 * self.head + owner * m.d * 2, hw.bf16_tflops)
         return {
             "attention_ms": 1e3 * attn,
@@ -256,6 +259,8 @@ class Kernel:
             + m.dense_layers * self.ffn
             + moe_layers * (m.experts / n + m.shared) * self.expert
         ) * hw.main_weight_bytes
+        if self.routed_cost:
+            main += moe_layers * m.experts / n * (self.routed_cost.weight_bytes - self.expert * hw.main_weight_bytes)
         main += moe_layers * m.d * m.experts * 4 + m.index_layers * self.index_bytes + 4 * self.head
         length = context + (dr.tokens if speculative else 0)
         kv = (m.layers * length + m.repeat_moe_layers * min(m.window, length)) * self.latent

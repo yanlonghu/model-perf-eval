@@ -10,6 +10,8 @@
 
 **DeepInfer 官方参照**支持 DeepSeek V4.1 Flash 的 950DT、GB200 和 GB300。选择卡型后，点击「使用 DeepInfer 官方 Decode 条件」可对照 64 卡、128K 上下文、共享前缀 126,976 token、固定 DSpark 三步的结果。TPOT 在 10 ms 内的官方扫描点中，950DT 最高约 8,390 输出 token/s/卡，SM100 约 27,674。GB200 和 GB300 共享 SM100 架构代理。还可调整路由专家量化与 MegaMoE 融合，对比其他配置的解析预测。[测试条件、逐点数据与命令](docs/deepinfer.md)
 
+所有模型均可按卡型选择主模型路由专家的权重与激活精度，例如 910B 的 INT4 W4A8、H200 的 FP8、950DT 的 MXFP8。[量化选项与计算口径](docs/quantization.md)
+
 ## 模型与硬件
 
 | 模型 | 文本推理建模范围 |

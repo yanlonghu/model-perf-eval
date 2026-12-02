@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 
 from .chart_axes import tick_label
 from .frontier_plot import comparison_chart
-from .execution_options import EVIDENCE_LABELS
+from .execution_options import EVIDENCE_LABELS, QUANTIZATIONS
 from .optimizer_plot import charts_optimizer
 from .plots import charts
 
@@ -128,10 +128,9 @@ LABELS = {
     "batch": "全池 batch",
 }
 VALUES = {
-    **EVIDENCE_LABELS,
+    **EVIDENCE_LABELS, **QUANTIZATIONS,
     "auto": "自动", "on": "开启", "off": "关闭",
     "conditional": "逐步条件通过率", "per_position": "平均草稿接受比例",
-    "mxfp4": "MXFP4 权重 × FP8 激活", "nvfp4": "NVFP4 权重 × NVFP4 激活",
     "per_card": "单卡 batch（请求/物理卡）",
     "global": "全池并发（请求）",
     "theoretical": "理论估算",

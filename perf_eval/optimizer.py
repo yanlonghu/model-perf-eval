@@ -6,7 +6,7 @@ from functools import lru_cache
 
 from . import prediction
 from .deepinfer_reference import reference_data
-from .execution_options import execution_layout_allowed, validate_execution_options
+from .execution_options import QUANTIZATIONS, execution_layout_allowed, recipes_for, validate_execution_options
 from .model_registry import PROFILES, validate_model_options
 
 CURVE = "逐 batch 最优配置"
@@ -332,6 +332,10 @@ def evaluate(config):
             f"每个副本的 EP 超过 8 时，Dispatch 和 Combine 的单次拓扑下限均为 {ep64_us:g} μs × EP / 64。"
             f"EP64 各 {ep64_us:g} μs，EP128 各 {ep64_us * 2:g} μs。启动和传输开销可使预测耗时高于下限。"
         )
+    if request["quantization"] != "auto":
+        recipe = recipes_for(request)[request["quantization"]]
+        notes.append(QUANTIZATIONS[request["quantization"]] + "。" + recipe["note"])
+        notes.append("量化依据 " + recipe["source"])
     notes.extend(sorted(methods))
     profile = PROFILES[request["model"]]
     if "source" in profile:
@@ -340,7 +344,7 @@ def evaluate(config):
         )
         if request["model"].startswith("kimi-"):
             notes.append("权重索引 " + profile["weights_index"])
-            if request["hardware"] not in ("GB200", "GB300"):
+            if request["quantization"] == "auto" and request["hardware"] not in ("GB200", "GB300"):
                 notes.append(
                     "Kimi 专家权重按 MXFP4 压缩驻留，假设运行时可边读边解包至 BF16 计算。实际后端是否支持及其开销需上机校准。"
                 )

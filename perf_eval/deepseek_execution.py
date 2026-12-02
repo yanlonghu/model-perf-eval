@@ -5,6 +5,9 @@ efficiencies from the hardware profile applied by Ledger.op. A fused call
 is an ideal pipelined compute/communication bound, not a measured kernel.
 """
 from dataclasses import dataclass
+from typing import Optional
+
+from .routed_precision import ExpertCost
 
 from .theory import D, EXPERT_PARAMS, I
 
@@ -33,6 +36,8 @@ class ExpertExecution:
     mega: bool
     fp4_tflops: float
     moe_us: float = 0.0
+    routed: Optional[ExpertCost] = None
+    extra_slots: bool = True
 
     def layer(self, ledger, ep, tp, tokens, group_tokens, experts, routes, touched, hits):
         if self.quantization == "nvfp4":
@@ -40,9 +45,10 @@ class ExpertExecution:
 
         # Native DeepInfer: shared FP8, routed W4A8; both use the FP8 matrix
         # ceiling. FP4 weights alone do not make an NVFP4/W4A4 matrix.
-        dispatch = ledger.transfer("EP Dispatch", ep, tokens * routes * D * A8_BYTES / ep, 1)
+        input_bytes = self.routed.dispatch_bytes if self.routed else D * A8_BYTES
+        dispatch = ledger.transfer("EP Dispatch", ep, tokens * routes * input_bytes / ep, 1)
         combine = ledger.transfer("EP Combine", ep, tokens * routes * D * 2 / ep, 1)
-        expert_weights = touched * MXFP4_WEIGHT_BYTES
+        expert_weights = touched * (self.routed.weight_bytes if self.routed else MXFP4_WEIGHT_BYTES)
         if self.mega:
             # The routed and shared GEMMs compete for the same matrix units.
             # The fused device pipeline streams intermediate activations on
@@ -60,8 +66,9 @@ class ExpertExecution:
             SHARED_WEIGHT_BYTES + _activation_io(tokens, A8_BYTES),
         )
         routed = ledger.op(
-            "路由专家 W4A8", 2 * hits * EXPERT_PARAMS,
-            expert_weights + _activation_io(hits, A8_BYTES),
+            f"路由专家 {self.quantization}", 2 * hits * EXPERT_PARAMS,
+            expert_weights + (hits * self.routed.activation_io if self.routed else _activation_io(hits, A8_BYTES)),
+            peak_tflops=self.routed.peak_tflops if self.routed else None,
         )
         return max(shared, dispatch) + routed + combine, min(shared, dispatch)
 

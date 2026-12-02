@@ -22,7 +22,7 @@
 <p id="shared-prefix-note" class="hint">独立请求填 0。共享前缀的 KV 按每个 Attention DP 组单独复用。</p></div>
 </div>
 <div class="group">
-<label for="quantization">路由专家量化</label><select id="quantization" aria-describedby="execution-note"></select>
+<label for="quantization">主模型路由专家量化</label><select id="quantization" aria-describedby="execution-note"></select>
 <label for="mega-kernel">MoE 融合内核 <small>MegaMoE</small></label><select id="mega-kernel" aria-describedby="execution-note"></select>
 <p class="hint" id="execution-note"></p>
 <button type="button" id="official-decode" class="link" hidden>使用 DeepInfer 官方 Decode 条件</button>

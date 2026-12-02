@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "model-perf-eval"
-version = "0.5.0"
+version = "0.6.0"
 description = "Chinese-language workbench for inference performance, latency and unit economics"
 requires-python = ">=3.9"
 dependencies = []

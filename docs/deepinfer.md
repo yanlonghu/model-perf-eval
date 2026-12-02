@@ -61,7 +61,7 @@ SM100 使用 4 卡 EP4/DP4，950DT 使用 8 卡 EP8/DP8。两者均为单域、C
 |---|---|---|
 | DeepSeek 原始 1017 检查点，950DT、GB200、GB300 | `quantization=auto/mxfp4`，`mega_kernel=auto/on/off` | 路由专家 MXFP4 权重、FP8 激活（W4A8）。域内融合可用，单 rank 或跨域候选在自动模式下采用分立算子。显式开启只搜索能使用融合的切分。 |
 | NVIDIA 转换的 NVFP4 检查点，GB300 | `quantization=nvfp4`，`mega_kernel=auto/off`，`speculation=none` | 对应 vLLM 的四卡 TP4、EP1 自回归部署。评估器按每副本四卡搜索，输出解析估算，Engram 查表权重计入主机内存。 |
-| 其他模型或卡型 | `quantization=auto`，`mega_kernel=auto` | 使用相应模型的原有配方。显式请求缺少对应硬件、权重或运行后端支持的组合会收到参数错误。 |
+| 其余精度情景 | 按硬件选择 INT8/INT4、FP8、MXFP8 或 MXFP4 W4A4 | 重算主模型路由专家的权重、计算、访存和通信。[按卡型选择量化](quantization.md) |
 
 **原始 MXFP4。** 路由专家的每 32 个 4-bit 权重共用一个 8-bit scale，权重每参数约 `0.5 + 1/32` 字节。激活按 FP8，专家矩阵乘使用 W4A8 对应的算力。共享专家及其他模块分别保留自身精度。950DT 的公开稠密微基准在 M=4096、N=7168、K=16384 时，FP8×FP4 与 FP8×FP8 均为 861 TFLOP/s，FP4×FP4 为 1,701 TFLOP/s。矩阵形状和激活精度都会改变可用算力。[DeepInfer 低精度说明](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/doc/inference_deployment_qa.md#low-precision-computation) · [路由专家计算类型](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/model_executor/models/v4_modules/mlp.py#L179-L195) · [950DT 算子基准](https://github.com/deepseek-ai/DeepGEMM-Ascend/blob/fd5d22d85e17d6b47bab5587a53cde4a7c3c7cf7/README.md)
 

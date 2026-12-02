@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 from .model_registry import PROFILES
 from .profile_ops import Ops
+from .routed_precision import expert_cost
 
 PREFILL_CHUNK = 1024
 ATTENTION_TILE = 64
@@ -51,7 +52,7 @@ def _mean_clipped(first, count, cap):
     return (ramp * (first + (ramp - 1) / 2) + (count - ramp) * cap) / count
 
 
-def _stage(m, ops, ep, batch, q, history, selected, prefill, hardware):
+def _stage(m, ops, ep, batch, q, history, selected, prefill, hardware, routed_cost=None):
     """One verify or prefill block. history and selected are causal means per query."""
     from .prediction import _busy_routes
 
@@ -112,19 +113,22 @@ def _stage(m, ops, ep, batch, q, history, selected, prefill, hardware):
     routed = ops.group(
         ops.op(
             2 * assignments * m.expert_params,
-            touched * m.expert_params * PACKED_EXPERT_BYTES + 4 * assignments * m.expert_hidden,
-            expert_peak,
+            touched * (routed_cost.weight_bytes if routed_cost else m.expert_params * PACKED_EXPERT_BYTES)
+            + assignments * (routed_cost.activation_io if routed_cost else 4 * m.expert_hidden),
+            routed_cost.peak_tflops if routed_cost else expert_peak,
         )
     )
     # A TP group's unique requests are distributed over its EP senders.
     # The busiest receiver may need more messages than the busiest sender.
     sender_routes = math.ceil(tokens / tp) * m.routed_topk
     transfer = ops.ep(ep, max(sender_routes, assignments) * 2 * m.expert_hidden)
+    dispatch = (ops.ep(ep, max(sender_routes, assignments) * routed_cost.dispatch_bytes)
+                if routed_cost else transfer)
     source_rows = math.ceil(tokens / tp)
     moe = (
         matrix(m.router_params, source_rows)
         + 2 * matrix(m.latent_projection, source_rows)
-        + max(transfer, matrix(m.shared_params) + tp_ms)
+        + max(dispatch, matrix(m.shared_params) + tp_ms)
         + routed
         + transfer
     )
@@ -138,7 +142,7 @@ def _stage(m, ops, ep, batch, q, history, selected, prefill, hardware):
     )
 
 
-def _prompt(m, ops, ep, batch, length, hardware):
+def _prompt(m, ops, ep, batch, length, hardware, routed_cost=None):
     # Group equal chunks on each side of the DSA top-k boundary. Evaluate the
     # causal mean in each group, preserving the exact total number of attended keys.
     full, tail = divmod(length, PREFILL_CHUNK)
@@ -162,7 +166,7 @@ def _prompt(m, ops, ep, batch, length, hardware):
             first + (n - 1) / 2,
             _mean_clipped(first, n, m.index_topk),
             True,
-            hardware,
+            hardware, routed_cost,
         )
         first += n
     if tail:
@@ -175,12 +179,12 @@ def _prompt(m, ops, ep, batch, length, hardware):
             first + (tail - 1) / 2,
             _mean_clipped(first, tail, m.index_topk),
             True,
-            hardware,
+            hardware, routed_cost,
         )
     return total
 
 
-def point(config, hw, ep, tp, batch, mode, steps, tau):
+def point(config, hw, ep, tp, batch, mode, steps, tau, quantization=None):
     """Return a per-rank memory budget and amortized per-user duration."""
     model = config["model"]
     p = PROFILES[model]
@@ -198,6 +202,12 @@ def point(config, hw, ep, tp, batch, mode, steps, tau):
     local = math.ceil(batch / (ep // tp))
     c = p["checkpoint_bytes"]
     target_weights = (c["on_ep"] / ep + c["on_tp"] / tp + c["replicated"]) / 1e9
+    routed_cost = None
+    if quantization:
+        routed_cost = expert_cost(quantization, config["hardware"], hw, m.expert_hidden, m.expert_width)
+        # All 92 MoE layers own real routed experts, sharded across EP.
+        slots = (m.layers - m.first_dense_layers) * m.experts / ep
+        target_weights += slots * (routed_cost.weight_bytes - m.expert_params * PACKED_EXPERT_BYTES) / 1e9
     latent_cache = m.mla_layers * (m.latent_entry + m.index_entry) * (context + steps)
     recurrent_cache = m.kda_layers * (m.state + m.conv_row * (m.kda_conv_kernel - 1 + steps))
     kv = local * (latent_cache + recurrent_cache) / 1e9
@@ -238,7 +248,7 @@ def point(config, hw, ep, tp, batch, mode, steps, tau):
             )
         )
         if prefill:
-            target = _prompt(m, ops, ep, batch, context, config["hardware"]) + head
+            target = _prompt(m, ops, ep, batch, context, config["hardware"], routed_cost) + head
         else:
             target = (
                 _stage(
@@ -250,13 +260,13 @@ def point(config, hw, ep, tp, batch, mode, steps, tau):
                     context + (q - 1) / 2,
                     _mean_clipped(context, q, m.index_topk),
                     False,
-                    config["hardware"],
+                    config["hardware"], routed_cost,
                 )
                 + head
             )
         latency = (target + draft_ms) / tau
     attention = "DSA（Top-2048）" if m.index_heads else "全序列 MLA"
-    method = f"69 层 KDA + 24 层{attention}，92 层潜空间 MoE，检查点 MXFP4 专家"
+    method = f"69 层 KDA + 24 层{attention}，92 层潜空间 MoE，路由专家 {quantization or '检查点 MXFP4'}"
     if mode != "none":
         method += f"，{mode.upper()} 社区草稿"
     return {

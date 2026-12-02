@@ -30,12 +30,10 @@ class ExecutionOptionTests(unittest.TestCase):
                                 validate_execution_options(request)
                             continue
                         fmt, active = resolve_execution_options(request, 4, 72, tp=4)
-                        if recipes is registry["default"]:
-                            self.assertEqual((fmt, active), (None, False))
-                        elif quant == "nvfp4":
-                            self.assertEqual((fmt, active), ("nvfp4", False))
-                        else:
+                        if model == DEEPSEEK and hw in ("GB200", "GB300", "950DT") and quant in ("auto", "mxfp4"):
                             self.assertEqual((fmt, active), ("mxfp4", mega != "off"))
+                        else:
+                            self.assertEqual((fmt, active), (None if quant == "auto" else quant, False))
 
     def test_fusion_boundary_and_nvfp4_runtime(self):
         self.assertEqual(resolve_execution_options(dict(self.base), 128, 72), ("mxfp4", False))

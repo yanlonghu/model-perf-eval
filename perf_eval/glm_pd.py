@@ -20,11 +20,11 @@ def capped_visits(length, cap):
     return ramp * (ramp + 1) / 2 + (length - ramp) * cap
 
 
-def prefill_pool(m, hw, a, dr, length, p, *, batch=None, tp=1, route_load=hot_rank_routes):
+def prefill_pool(m, hw, a, dr, length, p, *, batch=None, tp=1, route_load=hot_rank_routes, routed_cost=None):
     """Cold, synchronized prompt batch. By default one prompt per rank and TP1."""
     batch = a.ranks if batch is None else batch
     group_requests = math.ceil(batch / (a.ranks // tp))
-    k = Kernel(m, hw, a, dr, tp=tp, route_load=route_load)
+    k = Kernel(m, hw, a, dr, tp=tp, route_load=route_load, routed_cost=routed_cost)
     moe_layers = m.layers - m.dense_layers + m.repeat_moe_layers
     timing = dict(attention_s=0.0, dense_s=0.0, moe_s=0.0, head_s=0.0)
     for start in range(0, length, p.chunk_tokens):
@@ -55,7 +55,7 @@ def prefill_pool(m, hw, a, dr, length, p, *, batch=None, tp=1, route_load=hot_ra
             timing["attention_s"] += layers * max(k.floor, proj + norm + sparse + idx + k.tp_comm(t))
         dense = k.work(2 * t * k.ffn, k.ffn * hw.main_weight_bytes + 4 * t * m.d, hw.main_tflops)
         timing["dense_s"] += m.dense_layers * max(k.floor, dense)
-        moe = k.moe(batch * chunk, 1, m.experts, m.topk, m.shared, hw.main_tflops, hw.main_weight_bytes)
+        moe = k.moe(batch * chunk, 1, m.experts, m.topk, m.shared, hw.main_tflops, hw.main_weight_bytes, routed_cost=routed_cost)
         timing["moe_s"] += moe_layers * max(k.floor, moe)
     timing["head_s"] = max(
         k.floor,

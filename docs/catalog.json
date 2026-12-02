@@ -148,7 +148,13 @@
   "execution": {
     "quantization_labels": {
       "auto": "自动（模型配方）",
-      "mxfp4": "MXFP4 权重 × FP8 激活",
+      "int8_w8a8": "INT8 W8A8 · INT8 权重 × INT8 激活",
+      "int4_w4a8": "INT4 W4A8 · INT4 权重 × INT8 激活",
+      "int4_w4a4": "INT4 W4A4 · INT4 权重 × INT4 激活",
+      "fp8": "FP8 W8A8",
+      "mxfp8": "MXFP8 W8A8",
+      "mxfp4": "MXFP4 W4A8 · MXFP4 权重 × FP8 激活",
+      "mxfp4_w4a4": "MXFP4 W4A4 · MXFP4 权重 × MXFP4 激活",
       "nvfp4": "NVFP4 权重 × NVFP4 激活"
     },
     "mega_labels": {
@@ -183,8 +189,113 @@
     },
     "models": {
       "deepseek-v4.1-flash": {
+        "910B": {
+          "auto": {
+            "mega_kernels": [
+              "auto"
+            ],
+            "note": "沿用该模型的既有权重与算子配方。"
+          },
+          "int8_w8a8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.vllm.ai/projects/ascend/en/latest/tutorials/models/DeepSeek-V4.1-Flash.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。vLLM Ascend 给出了对应检查点和部署命令。",
+            "shared_prefix": false
+          },
+          "int4_w4a8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.vllm.ai/projects/ascend/en/latest/tutorials/models/DeepSeek-V4.1-Flash.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。vLLM Ascend 给出了对应检查点和部署命令。",
+            "shared_prefix": false
+          },
+          "int4_w4a4": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/Design_Documents/quantization.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。W4A4 按 INT8 计算上限估算，模型端到端性能待验证。",
+            "shared_prefix": false
+          }
+        },
+        "910C": {
+          "auto": {
+            "mega_kernels": [
+              "auto"
+            ],
+            "note": "沿用该模型的既有权重与算子配方。"
+          },
+          "int8_w8a8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.vllm.ai/projects/ascend/en/latest/tutorials/models/DeepSeek-V4.1-Flash.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。vLLM Ascend 给出了对应检查点和部署命令。",
+            "shared_prefix": false
+          },
+          "int4_w4a8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.vllm.ai/projects/ascend/en/latest/tutorials/models/DeepSeek-V4.1-Flash.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。vLLM Ascend 给出了对应检查点和部署命令。",
+            "shared_prefix": false
+          },
+          "int4_w4a4": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/Design_Documents/quantization.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。W4A4 按 INT8 计算上限估算，模型端到端性能待验证。",
+            "shared_prefix": false
+          }
+        },
+        "H20": {
+          "auto": {
+            "mega_kernels": [
+              "auto"
+            ],
+            "note": "沿用该模型的既有权重与算子配方。"
+          },
+          "fp8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/deeplearning/transformer-engine/support_matrix.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          }
+        },
+        "H200": {
+          "auto": {
+            "mega_kernels": [
+              "auto"
+            ],
+            "note": "沿用该模型的既有权重与算子配方。"
+          },
+          "fp8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/deeplearning/transformer-engine/support_matrix.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          }
+        },
         "GB200": {
           "auto": {
+            "official_decode": true,
             "shared_prefix": true,
             "mega_kernels": [
               "auto",
@@ -195,6 +306,7 @@
             "source": "https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/model_executor/models/v4_modules/mlp.py#L179-L195"
           },
           "mxfp4": {
+            "official_decode": true,
             "shared_prefix": true,
             "mega_kernels": [
               "auto",
@@ -203,10 +315,38 @@
             ],
             "note": "DeepInfer 原始检查点按 MXFP4 路由专家权重、FP8 激活估算。MegaMoE 在同一高速互联域内融合专家计算与通信。",
             "source": "https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/model_executor/models/v4_modules/mlp.py#L179-L195"
+          },
+          "mxfp4_w4a4": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/cuda/parallel-thread-execution/#tcgen05-mma",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": true
+          },
+          "mxfp8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/deeplearning/transformer-engine/support_matrix.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": true
+          },
+          "fp8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/deeplearning/transformer-engine/support_matrix.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": true
           }
         },
         "GB300": {
           "auto": {
+            "official_decode": true,
             "shared_prefix": true,
             "mega_kernels": [
               "auto",
@@ -217,6 +357,7 @@
             "source": "https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/model_executor/models/v4_modules/mlp.py#L179-L195"
           },
           "mxfp4": {
+            "official_decode": true,
             "shared_prefix": true,
             "mega_kernels": [
               "auto",
@@ -225,6 +366,33 @@
             ],
             "note": "DeepInfer 原始检查点按 MXFP4 路由专家权重、FP8 激活估算。MegaMoE 在同一高速互联域内融合专家计算与通信。",
             "source": "https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/model_executor/models/v4_modules/mlp.py#L179-L195"
+          },
+          "mxfp4_w4a4": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/cuda/parallel-thread-execution/#tcgen05-mma",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": true
+          },
+          "mxfp8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/deeplearning/transformer-engine/support_matrix.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": true
+          },
+          "fp8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/deeplearning/transformer-engine/support_matrix.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": true
           },
           "nvfp4": {
             "min_cards": 4,
@@ -243,6 +411,7 @@
         },
         "950DT": {
           "auto": {
+            "official_decode": true,
             "shared_prefix": true,
             "mega_kernels": [
               "auto",
@@ -253,6 +422,7 @@
             "source": "https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/model_executor/models/v4_modules/mlp.py#L179-L195"
           },
           "mxfp4": {
+            "official_decode": true,
             "shared_prefix": true,
             "mega_kernels": [
               "auto",
@@ -261,6 +431,940 @@
             ],
             "note": "DeepInfer 原始检查点按 MXFP4 路由专家权重、FP8 激活估算。MegaMoE 在同一高速互联域内融合专家计算与通信。",
             "source": "https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/model_executor/models/v4_modules/mlp.py#L179-L195"
+          },
+          "mxfp4_w4a4": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://www.hiascend.com/document/detail/en/CANNCommunityEdition/910/compiler/ptoisa/docs/isa/TMATMUL_MX.md",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": true
+          },
+          "mxfp8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://www.hiascend.com/document/detail/en/CANNCommunityEdition/910/compiler/ptoisa/docs/isa/TMATMUL_MX.md",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": true
+          }
+        }
+      },
+      "glm-5.4": {
+        "910B": {
+          "auto": {
+            "mega_kernels": [
+              "auto"
+            ],
+            "note": "沿用该模型的既有权重与算子配方。"
+          },
+          "int8_w8a8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/Design_Documents/quantization.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "int4_w4a8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/Design_Documents/quantization.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "int4_w4a4": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/Design_Documents/quantization.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。W4A4 按 INT8 计算上限估算，模型端到端性能待验证。",
+            "shared_prefix": false
+          }
+        },
+        "910C": {
+          "auto": {
+            "mega_kernels": [
+              "auto"
+            ],
+            "note": "沿用该模型的既有权重与算子配方。"
+          },
+          "int8_w8a8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/Design_Documents/quantization.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "int4_w4a8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/Design_Documents/quantization.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "int4_w4a4": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/Design_Documents/quantization.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。W4A4 按 INT8 计算上限估算，模型端到端性能待验证。",
+            "shared_prefix": false
+          }
+        },
+        "H20": {
+          "auto": {
+            "mega_kernels": [
+              "auto"
+            ],
+            "note": "沿用该模型的既有权重与算子配方。"
+          },
+          "fp8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/deeplearning/transformer-engine/support_matrix.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          }
+        },
+        "H200": {
+          "auto": {
+            "mega_kernels": [
+              "auto"
+            ],
+            "note": "沿用该模型的既有权重与算子配方。"
+          },
+          "fp8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/deeplearning/transformer-engine/support_matrix.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          }
+        },
+        "GB200": {
+          "auto": {
+            "mega_kernels": [
+              "auto"
+            ],
+            "note": "沿用该模型的既有权重与算子配方。"
+          },
+          "mxfp4": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/cuda/parallel-thread-execution/#tcgen05-mma",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "mxfp4_w4a4": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/cuda/parallel-thread-execution/#tcgen05-mma",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "mxfp8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/deeplearning/transformer-engine/support_matrix.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "fp8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/deeplearning/transformer-engine/support_matrix.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          }
+        },
+        "GB300": {
+          "auto": {
+            "mega_kernels": [
+              "auto"
+            ],
+            "note": "沿用该模型的既有权重与算子配方。"
+          },
+          "mxfp4": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/cuda/parallel-thread-execution/#tcgen05-mma",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "mxfp4_w4a4": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/cuda/parallel-thread-execution/#tcgen05-mma",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "mxfp8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/deeplearning/transformer-engine/support_matrix.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "fp8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/deeplearning/transformer-engine/support_matrix.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          }
+        },
+        "950DT": {
+          "auto": {
+            "mega_kernels": [
+              "auto"
+            ],
+            "note": "沿用该模型的既有权重与算子配方。"
+          },
+          "mxfp4": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://www.hiascend.com/document/detail/en/CANNCommunityEdition/910/compiler/ptoisa/docs/isa/TMATMUL_MX.md",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "mxfp4_w4a4": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://www.hiascend.com/document/detail/en/CANNCommunityEdition/910/compiler/ptoisa/docs/isa/TMATMUL_MX.md",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "mxfp8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://www.hiascend.com/document/detail/en/CANNCommunityEdition/910/compiler/ptoisa/docs/isa/TMATMUL_MX.md",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          }
+        }
+      },
+      "kimi-k3": {
+        "910B": {
+          "auto": {
+            "mega_kernels": [
+              "auto"
+            ],
+            "note": "沿用该模型的既有权重与算子配方。"
+          },
+          "int8_w8a8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/Design_Documents/quantization.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "int4_w4a8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/Design_Documents/quantization.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "int4_w4a4": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/Design_Documents/quantization.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。W4A4 按 INT8 计算上限估算，模型端到端性能待验证。",
+            "shared_prefix": false
+          }
+        },
+        "910C": {
+          "auto": {
+            "mega_kernels": [
+              "auto"
+            ],
+            "note": "沿用该模型的既有权重与算子配方。"
+          },
+          "int8_w8a8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/Design_Documents/quantization.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "int4_w4a8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/Design_Documents/quantization.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "int4_w4a4": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/Design_Documents/quantization.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。W4A4 按 INT8 计算上限估算，模型端到端性能待验证。",
+            "shared_prefix": false
+          }
+        },
+        "H20": {
+          "auto": {
+            "mega_kernels": [
+              "auto"
+            ],
+            "note": "沿用该模型的既有权重与算子配方。"
+          },
+          "fp8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/deeplearning/transformer-engine/support_matrix.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          }
+        },
+        "H200": {
+          "auto": {
+            "mega_kernels": [
+              "auto"
+            ],
+            "note": "沿用该模型的既有权重与算子配方。"
+          },
+          "fp8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/deeplearning/transformer-engine/support_matrix.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          }
+        },
+        "GB200": {
+          "auto": {
+            "mega_kernels": [
+              "auto"
+            ],
+            "note": "沿用该模型的既有权重与算子配方。"
+          },
+          "mxfp4": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/cuda/parallel-thread-execution/#tcgen05-mma",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "mxfp4_w4a4": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/cuda/parallel-thread-execution/#tcgen05-mma",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "mxfp8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/deeplearning/transformer-engine/support_matrix.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "fp8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/deeplearning/transformer-engine/support_matrix.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          }
+        },
+        "GB300": {
+          "auto": {
+            "mega_kernels": [
+              "auto"
+            ],
+            "note": "沿用该模型的既有权重与算子配方。"
+          },
+          "mxfp4": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/cuda/parallel-thread-execution/#tcgen05-mma",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "mxfp4_w4a4": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/cuda/parallel-thread-execution/#tcgen05-mma",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "mxfp8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/deeplearning/transformer-engine/support_matrix.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "fp8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/deeplearning/transformer-engine/support_matrix.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          }
+        },
+        "950DT": {
+          "auto": {
+            "mega_kernels": [
+              "auto"
+            ],
+            "note": "沿用该模型的既有权重与算子配方。"
+          },
+          "mxfp4": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://www.hiascend.com/document/detail/en/CANNCommunityEdition/910/compiler/ptoisa/docs/isa/TMATMUL_MX.md",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "mxfp4_w4a4": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://www.hiascend.com/document/detail/en/CANNCommunityEdition/910/compiler/ptoisa/docs/isa/TMATMUL_MX.md",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "mxfp8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://www.hiascend.com/document/detail/en/CANNCommunityEdition/910/compiler/ptoisa/docs/isa/TMATMUL_MX.md",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          }
+        }
+      },
+      "kimi-k3.1-pro": {
+        "910B": {
+          "auto": {
+            "mega_kernels": [
+              "auto"
+            ],
+            "note": "沿用该模型的既有权重与算子配方。"
+          },
+          "int8_w8a8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/Design_Documents/quantization.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "int4_w4a8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/Design_Documents/quantization.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "int4_w4a4": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/Design_Documents/quantization.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。W4A4 按 INT8 计算上限估算，模型端到端性能待验证。",
+            "shared_prefix": false
+          }
+        },
+        "910C": {
+          "auto": {
+            "mega_kernels": [
+              "auto"
+            ],
+            "note": "沿用该模型的既有权重与算子配方。"
+          },
+          "int8_w8a8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/Design_Documents/quantization.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "int4_w4a8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/Design_Documents/quantization.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "int4_w4a4": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/Design_Documents/quantization.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。W4A4 按 INT8 计算上限估算，模型端到端性能待验证。",
+            "shared_prefix": false
+          }
+        },
+        "H20": {
+          "auto": {
+            "mega_kernels": [
+              "auto"
+            ],
+            "note": "沿用该模型的既有权重与算子配方。"
+          },
+          "fp8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/deeplearning/transformer-engine/support_matrix.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          }
+        },
+        "H200": {
+          "auto": {
+            "mega_kernels": [
+              "auto"
+            ],
+            "note": "沿用该模型的既有权重与算子配方。"
+          },
+          "fp8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/deeplearning/transformer-engine/support_matrix.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          }
+        },
+        "GB200": {
+          "auto": {
+            "mega_kernels": [
+              "auto"
+            ],
+            "note": "沿用该模型的既有权重与算子配方。"
+          },
+          "mxfp4": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/cuda/parallel-thread-execution/#tcgen05-mma",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "mxfp4_w4a4": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/cuda/parallel-thread-execution/#tcgen05-mma",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "mxfp8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/deeplearning/transformer-engine/support_matrix.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "fp8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/deeplearning/transformer-engine/support_matrix.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          }
+        },
+        "GB300": {
+          "auto": {
+            "mega_kernels": [
+              "auto"
+            ],
+            "note": "沿用该模型的既有权重与算子配方。"
+          },
+          "mxfp4": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/cuda/parallel-thread-execution/#tcgen05-mma",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "mxfp4_w4a4": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/cuda/parallel-thread-execution/#tcgen05-mma",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "mxfp8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/deeplearning/transformer-engine/support_matrix.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "fp8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/deeplearning/transformer-engine/support_matrix.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          }
+        },
+        "950DT": {
+          "auto": {
+            "mega_kernels": [
+              "auto"
+            ],
+            "note": "沿用该模型的既有权重与算子配方。"
+          },
+          "mxfp4": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://www.hiascend.com/document/detail/en/CANNCommunityEdition/910/compiler/ptoisa/docs/isa/TMATMUL_MX.md",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "mxfp4_w4a4": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://www.hiascend.com/document/detail/en/CANNCommunityEdition/910/compiler/ptoisa/docs/isa/TMATMUL_MX.md",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "mxfp8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://www.hiascend.com/document/detail/en/CANNCommunityEdition/910/compiler/ptoisa/docs/isa/TMATMUL_MX.md",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          }
+        }
+      },
+      "longcat-2.0": {
+        "910B": {
+          "auto": {
+            "mega_kernels": [
+              "auto"
+            ],
+            "note": "沿用该模型的既有权重与算子配方。"
+          },
+          "int8_w8a8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/Design_Documents/quantization.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "int4_w4a8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/Design_Documents/quantization.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "int4_w4a4": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/Design_Documents/quantization.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。W4A4 按 INT8 计算上限估算，模型端到端性能待验证。",
+            "shared_prefix": false
+          }
+        },
+        "910C": {
+          "auto": {
+            "mega_kernels": [
+              "auto"
+            ],
+            "note": "沿用该模型的既有权重与算子配方。"
+          },
+          "int8_w8a8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/Design_Documents/quantization.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "int4_w4a8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/Design_Documents/quantization.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "int4_w4a4": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/Design_Documents/quantization.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。W4A4 按 INT8 计算上限估算，模型端到端性能待验证。",
+            "shared_prefix": false
+          }
+        },
+        "H20": {
+          "auto": {
+            "mega_kernels": [
+              "auto"
+            ],
+            "note": "沿用该模型的既有权重与算子配方。"
+          },
+          "fp8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/deeplearning/transformer-engine/support_matrix.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          }
+        },
+        "H200": {
+          "auto": {
+            "mega_kernels": [
+              "auto"
+            ],
+            "note": "沿用该模型的既有权重与算子配方。"
+          },
+          "fp8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/deeplearning/transformer-engine/support_matrix.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          }
+        },
+        "GB200": {
+          "auto": {
+            "mega_kernels": [
+              "auto"
+            ],
+            "note": "沿用该模型的既有权重与算子配方。"
+          },
+          "mxfp4": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/cuda/parallel-thread-execution/#tcgen05-mma",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "mxfp4_w4a4": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/cuda/parallel-thread-execution/#tcgen05-mma",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "mxfp8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/deeplearning/transformer-engine/support_matrix.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "fp8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/deeplearning/transformer-engine/support_matrix.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          }
+        },
+        "GB300": {
+          "auto": {
+            "mega_kernels": [
+              "auto"
+            ],
+            "note": "沿用该模型的既有权重与算子配方。"
+          },
+          "mxfp4": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/cuda/parallel-thread-execution/#tcgen05-mma",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "mxfp4_w4a4": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/cuda/parallel-thread-execution/#tcgen05-mma",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "mxfp8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/deeplearning/transformer-engine/support_matrix.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "fp8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://docs.nvidia.com/deeplearning/transformer-engine/support_matrix.html",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          }
+        },
+        "950DT": {
+          "auto": {
+            "mega_kernels": [
+              "auto"
+            ],
+            "note": "沿用该模型的既有权重与算子配方。"
+          },
+          "mxfp4": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://www.hiascend.com/document/detail/en/CANNCommunityEdition/910/compiler/ptoisa/docs/isa/TMATMUL_MX.md",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "mxfp4_w4a4": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://www.hiascend.com/document/detail/en/CANNCommunityEdition/910/compiler/ptoisa/docs/isa/TMATMUL_MX.md",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
+          },
+          "mxfp8": {
+            "mega_kernels": [
+              "auto",
+              "off"
+            ],
+            "source": "https://www.hiascend.com/document/detail/en/CANNCommunityEdition/910/compiler/ptoisa/docs/isa/TMATMUL_MX.md",
+            "note": "按所选精度推演主模型路由专家，重新计算权重、激活和矩阵乘耗时。",
+            "shared_prefix": false
           }
         }
       }

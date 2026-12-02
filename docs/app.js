@@ -119,10 +119,10 @@ function syncExecution(quant=$('quantization').value,mega=$('mega-kernel').value
   note.replaceChildren(document.createTextNode(recipe.note));
   if(recipe.source){
     const a=document.createElement('a');
-    a.textContent='配方来源';a.href=recipe.source;a.target='_blank';a.rel='noopener noreferrer';
+    a.textContent='量化依据';a.href=recipe.source;a.target='_blank';a.rel='noopener noreferrer';
     note.append(' ',a);
   }
-  $('official-decode').hidden=recipes===meta.default;
+  $('official-decode').hidden=!recipes.auto.official_decode;
 }
 function availableStrategies(){
   const supported=modelProfile()?.speculations;
@@ -310,8 +310,8 @@ function showPerformance(r,doc){
     const values=[p.batch_per_card,fmt(p.global_batch,0),fmt(p.latency_ms,3)];
     if(decode)values.push(fmt(p.user_tokens_per_s));
     values.push(fmt(p.tokens_per_s_per_card),fmt(p.cost_cny_per_mtoken,4),p.ep,p.tp,p.dp,p.replicas,p.used_cards);
-    if(hasRecipes)values.push(execution.quantization_labels[p.quantization_resolved],
-      execution.mega_labels[p.mega_kernel_resolved],execution.evidence_labels[p.evidence]);
+    if(hasRecipes)values.push(execution.quantization_labels[p.quantization_resolved??'auto'],
+      execution.mega_labels[p.mega_kernel_resolved??'off'],execution.evidence_labels[p.evidence]);
     values.push(statusText);
     for(const [index,value] of values.entries()){
       const isStatus=index===values.length-1;

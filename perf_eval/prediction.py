@@ -16,6 +16,7 @@ from .deepseek_execution import (
 )
 from .execution_options import DEEPINFER_DEVICES, resolve_execution_options
 from .topology import SUPERNODE_DEVICES
+from .routed_precision import expert_cost
 from .glm_kernel import HARDWARE as GLM_HARDWARE
 from .glm_kernel import Assumptions, Draft, Kernel, Model, hot_rank_routes as _busy_routes
 from .glm_pd import Prefill, prefill_pool
@@ -117,10 +118,10 @@ def _deepseek_stage(
         loads = (residents * (1 - (1 - 1 / residents) ** hits), hits)
     elif batch < ep:
         loads = _busy_routes(batch * q, n_experts, k, ep)
-    if execution and execution.quantization == "mxfp4":
+    if execution and execution.quantization != "nvfp4":
         # Spare experts add physical slots, but a small batch reads only the
         # selected weights. Occupancy assumes balanced routing among slots.
-        residents = n_experts / ep + math.ceil(32 / ep)
+        residents = n_experts / ep + (math.ceil(32 / ep) if execution.extra_slots else int(not draft))
         hits = loads[1] if loads is not None else source * q * k
         touched = residents * (1 - (1 - 1 / residents) ** hits)
         loads = (min(hits, touched), hits)
@@ -319,22 +320,30 @@ def _analytical_point(request, ep_ranks, tp, replica_batch):
     hw = HARDWARE[hardware]
     ep, batch = ep_ranks, replica_batch
     quantization, mega = resolve_execution_options(dict(request, cards=request.get("cards", ep)), ep, hw.domain_ranks, tp)
-    execution = ExpertExecution(quantization, mega, hw.main_tflops) if quantization else None
+    execution = None
     if model == "longcat-2.0":
         from .longcat import point
 
-        return point(request, hw, ep, tp, batch, mode, k, tau)
+        return point(request, hw, ep, tp, batch, mode, k, tau, quantization)
     if model in ("kimi-k3", "kimi-k3.1-pro"):
         from .kimi import point
 
-        return point(request, hw, ep, tp, batch, mode, k, tau)
+        return point(request, hw, ep, tp, batch, mode, k, tau, quantization)
     budget = request.get("memory_budget_fraction", 0.9) * hw.memory_gb
     local = math.ceil(batch / (ep // tp))
     draft_ms = draft_mem = scratch = 0.0
     if model == DEEPSEEK:
         eng = hardware == "910B" and tp > 1
         ds_hw = _ds_hw(hardware)
-        weights, dspark_weights = _ds_weights(ep, tp, eng, quantization)
+        native = hardware in DEEPINFER_DEVICES
+        checkpoint = "nvfp4" if quantization == "nvfp4" else ("mxfp4" if native else None)
+        weights, dspark_weights = _ds_weights(ep, tp, eng, checkpoint)
+        if quantization:
+            execution = ExpertExecution(quantization, mega, hw.main_tflops, extra_slots=native)
+            if quantization not in ("mxfp4", "nvfp4"):
+                execution.routed = expert_cost(quantization, hardware, hw, theory.D, theory.I)
+                local_slots = 384 / ep + (math.ceil(32 / ep) if native else 1)
+                weights += 40 * local_slots * (execution.routed.weight_bytes - MXFP4_WEIGHT_BYTES) / 1e9
         length = ctx + k
         kv = local * (890 * length + 40 * min(length, 128) * 528) / 1e9
         if stage == "prefill":
@@ -342,9 +351,17 @@ def _analytical_point(request, ep_ranks, tp, replica_batch):
             scratch = local * min(ctx, PREFILL_CHUNK) * theory.D * 4 * 2 / 1e9
         else:
             target = sum(_deepseek_stage(ds_hw, ep, tp, batch, ctx, q, False, eng, execution=execution))
-        target_moe_us = execution.moe_us if execution else 0.0
+        draft_moe_ms = 0.0
         if mode == "dspark":
-            draft_ms = sum(_deepseek_stage(ds_hw, ep, tp, batch, ctx, k, True, eng, emitted=tau, execution=execution))
+            # The independently stored drafter keeps its checkpoint precision.
+            draft_execution = None
+            if native:
+                draft_fused = request.get("mega_kernel", "auto") != "off" and 1 < ep <= hw.domain_ranks
+                draft_execution = ExpertExecution("mxfp4", draft_fused, hw.main_tflops)
+            draft_ms = sum(_deepseek_stage(
+                ds_hw, ep, tp, batch, ctx, k, True, eng, emitted=tau, execution=draft_execution
+            ))
+            draft_moe_ms = draft_execution.moe_us / 1000 if draft_execution else None
             draft_mem = dspark_weights
             kv += local * 3 * min(length, 128 + k) * 528 / 1e9
             scratch = 4 * math.ceil(batch / ep) * k * theory.V / 1e9
@@ -353,7 +370,8 @@ def _analytical_point(request, ep_ranks, tp, replica_batch):
         m = Model()
         a = Assumptions(ranks=ep)
         dr = Draft(tokens=max(1, k), acceptance=p)
-        kernel = Kernel(m, hw, a, dr, tp, route_load=_busy_routes)
+        routed = expert_cost(quantization, hardware, hw, m.d, m.expert_width) if quantization else None
+        kernel = Kernel(m, hw, a, dr, tp, route_load=_busy_routes, routed_cost=routed)
         mem = kernel.memory(batch, ctx if mode == "dspark" else ctx + k, mode == "dspark")
         kv = mem["kv_gb_rank"]
         weights = mem["target_weights_gb"]
@@ -381,7 +399,7 @@ def _analytical_point(request, ep_ranks, tp, replica_batch):
                 }
             target = (
                 1000
-                * prefill_pool(m, hw, a, dr, ctx, Prefill(), batch=batch, tp=tp, route_load=_busy_routes)[
+                * prefill_pool(m, hw, a, dr, ctx, Prefill(), batch=batch, tp=tp, route_load=_busy_routes, routed_cost=routed)[
                     "prompt_batch_seconds"
                 ]
             )
@@ -416,12 +434,14 @@ def _analytical_point(request, ep_ranks, tp, replica_batch):
             "quantization_resolved": quantization,
             "mega_kernel_resolved": "on" if mega else "off",
             "expert_parallel_ranks": 1 if nvfp4 else ep,
-            "target_moe_ms": target_moe_us / 1000,
-            "draft_moe_ms": (execution.moe_us - target_moe_us) / 1000,
+            "target_moe_ms": execution.moe_us / 1000,
+            "draft_moe_ms": draft_moe_ms,
             "target_routed_expert_bytes_rank": (
                 NVFP4_BLOCK_BYTES / tp + NVFP4_SCALAR_BYTES if nvfp4 else MXFP4_WEIGHT_BYTES
             ),
         }
+        if execution.routed:
+            execution_detail["target_routed_expert_bytes_rank"] = execution.routed.weight_bytes
         if nvfp4:
             execution_detail["host_engram_gb_node"] = HOST_ENGRAM_BYTES / 1e9
             # vLLM KV allocation and indexer packing are not byte-validated
@@ -453,7 +473,7 @@ def shared_prefix_length(request):
         raise ValueError("请求间共享前缀须为不超过上下文长度的非负整数")
     if prefix and (request["stage"] != "decode" or request["model"] != DEEPSEEK
                    or request["hardware"] not in DEEPINFER_DEVICES or request.get("quantization") == "nvfp4"):
-        raise ValueError("共享前缀容量估算仅适用于 DeepSeek 的 DeepInfer MXFP4 Decode 配方")
+        raise ValueError("共享前缀容量估算仅适用于 DeepSeek 在 GB 系列及 950DT 的设备侧 KV Decode 配方")
     return prefix
 
 
@@ -469,6 +489,9 @@ def model_point(request, ep_ranks, tp, replica_batch):
         shared_gb = (local - 1) * 890 * prefix / 1e9
         point["kv_gb_rank"] -= shared_gb
         point["memory_gb_rank"] -= shared_gb
+    if request.get("quantization", "auto") != "auto":
+        point.setdefault("quantization_resolved", request["quantization"])
+        point.setdefault("mega_kernel_resolved", "off")
     point["evidence"] = "analytical"
     if (request["model"] != DEEPSEEK or request["stage"] != "decode"
             or request.get("acceptance_mode") != "per_position" or prefix != 126_976):
