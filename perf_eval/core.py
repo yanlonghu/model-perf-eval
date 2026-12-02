@@ -157,7 +157,14 @@ def compare(configs):
     """Stack evaluation records with their original evidence, stage and units."""
     if not 2 <= len(configs) <= 32:
         raise ValueError("场景对比需要2至32个配置")
-    reports = [evaluate(c) for c in configs]
+    from .hardware_compare import attach_hardware_comparison
+
+    reports = []
+    for i, config in enumerate(configs, 1):
+        try:
+            reports.append(evaluate(config))
+        except ValueError as exc:
+            raise ValueError(f"方案 {i}：{exc}") from exc
     tables = {}
     detail_names = {
         "optimizer": "逐 batch 最优配置",
@@ -177,7 +184,7 @@ def compare(configs):
         tables.setdefault(kind + " · " + detail, []).extend(
             {**prefix, **row} for row in report["tables"][detail]
         )
-    return {
+    comparison = {
         "title": "场景对比",
         "summary": {"场景数": len(reports)},
         "tables": tables,
@@ -189,3 +196,5 @@ def compare(configs):
         "variants": reports,
         "meta": {"engine": "compare", "version": __version__},
     }
+    attach_hardware_comparison(comparison)
+    return comparison

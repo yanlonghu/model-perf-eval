@@ -50,3 +50,9 @@ Decode 主曲线的横轴为单用户每秒获得的输出 token，即 `1,000 ÷
 带宽估算使用部署的高速互联域。GB200 和 GB300 选用 NVL72，每域 72 张 GPU。950DT 选用 1024 卡液冷 Atlas 950 SuperPoD 作为代表部署。华为云文档也列有 64、256、512 卡等组网规模。[NVIDIA GB200 NVL72](https://www.nvidia.com/en-us/data-center/gb200-nvl72/) · [NVIDIA GB300 NVL72 参考架构](https://docs.nvidia.com/reference-architectures/nvl72-ai-factory/components) · [华为云 Atlas 950 SuperPoD 组网拓扑](https://support.huaweicloud.com/resmgmt-modelarts/resmgmt-a5_0003.html)
 
 域内、域外字节分别按各自链路的有效带宽计时。单次 Dispatch 或 Combine 至少取「通信下限」和「启动时间 + 传输时间」中的较大值，因此大消息可能由带宽决定。计算模块仍采用各自的延迟下限。采用分立算子时，允许重叠的 Dispatch 与共享专家计算取较长耗时进入关键路径，Combine 单独计时。启用 MegaMoE 的域内候选使用流水化估算，取整段专家计算访存和两次通信合计耗时的较大值。[MegaMoE 的依据与假设](deepinfer.md)
+
+## 多硬件性价比对比
+
+同一模型、输入长度、KV 共享前缀、投机策略、单卡 batch 序列、时延目标、显存预算比例及可售利用率下，逐方案独立搜索 EP、TP、DP 和副本数。不同卡数可参与同一次对比，只要每个单卡 batch 乘各组物理卡数都是整数。CLI 可传入 2–32 个 optimizer 配置，例如 `python3 -m perf_eval compare 910b.json h20.json gb200.json --out runs/hardware`。工作负载不一致时，CLI 仍输出各场景原始明细。
+
+性能图和租金成本图使用相同横轴。Decode 的 10 ms TPOT 对应横轴 100 输出 token/s/用户，速度 ≥ 100 的扫描点达标。Prefill 的计算 TTFT 单位为 ms，延迟 ≤ 目标值的点达标。汇总在各组达标点内取最高单卡吞吐。未指定目标时取显存可行点中的最高吞吐。每元产出 = 1,000,000 ÷ 每百万 token 租金成本。空白租金只参与性能对比，零租金的成本为 0、每元产出留空。结果表中的依据沿用运行点的解析估算、官方图读数、插值或架构代理标签。

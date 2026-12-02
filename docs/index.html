@@ -6,7 +6,7 @@
 </head>
 <body>
 <header class="topbar"><div class="shell"><div class="mark" aria-hidden="true"><i></i><i></i><i></i></div><h1>模型性能评估</h1>
-<nav aria-label="评估模式"><button type="button" id="tab-predict" aria-pressed="true">性能预测</button><button type="button" id="tab-history" aria-pressed="false">历史场景</button></nav></div></header>
+<nav aria-label="评估模式"><button type="button" id="tab-predict" aria-pressed="true">性能预测</button><button type="button" id="tab-hardware" aria-pressed="false">硬件对比</button><button type="button" id="tab-history" aria-pressed="false">历史场景</button></nav></div></header>
 <main>
 <aside class="sidebar">
 <form id="prediction-form">
@@ -14,7 +14,6 @@
 <fieldset id="config-inputs" disabled>
 <div class="group first">
 <label for="model">模型</label><select id="model" required></select>
-<div class="pair"><div><label for="hardware">卡型</label><select id="hardware" required></select></div><div><label for="cards">物理卡数</label><input id="cards" type="number" min="1" step="1" required></div></div>
 <label id="stage-label">推理阶段</label><div id="stage" class="segments" role="radiogroup" aria-labelledby="stage-label"></div>
 <label for="context">上下文长度 <small>token</small></label><input id="context" type="number" min="1" step="1" aria-describedby="context-hint" required><p class="hint" id="context-hint" hidden></p>
 <div id="shared-prefix-field" hidden><label for="shared-prefix">请求间共享前缀 <small>token</small></label>
@@ -22,11 +21,17 @@
 <p id="shared-prefix-note" class="hint">独立请求填 0。共享前缀的 KV 按每个 Attention DP 组单独复用。</p></div>
 </div>
 <div class="group">
+<h3 id="plan-one-title" class="plan-title" hidden>硬件方案 1</h3>
+<div class="pair"><div><label for="hardware">卡型</label><select id="hardware" required></select></div><div><label for="cards">物理卡数</label><input id="cards" type="number" min="1" step="1" required></div></div>
 <label for="quantization">主模型路由专家量化</label><select id="quantization" aria-describedby="execution-note"></select>
 <label for="mega-kernel">MoE 融合内核 <small>MegaMoE</small></label><select id="mega-kernel" aria-describedby="execution-note"></select>
 <p class="hint" id="execution-note"></p>
+<label for="rent-8card">八卡月租金 <small>元/8卡·30天，可选</small></label><input id="rent-8card" type="number" min="0" step="any" placeholder="填写后计算 token 成本">
 <button type="button" id="official-decode" class="link" hidden>使用 DeepInfer 官方 Decode 条件</button>
 </div>
+<fieldset id="hardware-plans" class="group" hidden disabled>
+<div id="extra-plans"></div><button type="button" id="add-plan">＋ 添加硬件方案</button>
+</fieldset>
 <div class="group">
 <label for="speculation">投机类型</label><select id="speculation"></select>
 <div id="acceptance-mode-field" hidden><label for="acceptance-mode">投机接受率口径</label><select id="acceptance-mode"></select></div>
@@ -38,7 +43,6 @@
 <label for="latency-target"><span id="target-name">TPOT 目标</span> <small>ms，可选</small></label><input id="latency-target" type="number" min="0" step="any" placeholder="不限">
 </div>
 <div class="group">
-<label for="rent-8card">八卡月租金 <small>元/8卡·30天，可选</small></label><input id="rent-8card" type="number" min="0" step="any" placeholder="填写后计算 token 成本">
 <label for="utilization">全天可售利用率 <small>%</small></label><input id="utilization" type="number" min="0" max="100" step="any" required>
 </div></fieldset>
 <button class="primary" id="predict" disabled type="submit">搜索最优切分并预测 <span aria-hidden="true">→</span></button>
@@ -56,6 +60,7 @@
 </aside>
 <section class="work"><div class="results-head"><div><h2 id="res-title">性能预测</h2><p id="condition" hidden></p></div><div class="row"><button id="html" disabled>下载 HTML</button><button id="json" disabled>下载 JSON</button></div></div>
 <div id="empty" role="status">正在载入模型与设备…</div>
+<div id="hardware-result" hidden></div>
 <div id="optimized-result" hidden>
 <div id="best-point" class="best-point" hidden></div>
 <p class="hint" id="ep-latency-note" hidden></p>
@@ -67,4 +72,11 @@
 <details class="panel" id="full-detail"><summary>查看全部候选、计算假设与配置</summary><div id="details-slot"></div></details>
 </div>
 <iframe id="report" sandbox="allow-popups allow-popups-to-escape-sandbox" title="场景评估报告" hidden></iframe>
-</section></main><script src="./pages.js"></script><script src="./app.js"></script></body></html>
+</section></main>
+<template id="hardware-plan-template"><section class="extra-plan">
+<div class="table-head"><h3 class="plan-title"></h3><button type="button" data-remove class="plain">移除</button></div>
+<div class="pair"><div><label>卡型<select data-field="hardware" required></select></label></div><div><label>物理卡数<input data-field="cards" type="number" min="1" step="1" required></label></div></div>
+<label>主模型路由专家量化<select data-field="quantization"></select></label>
+<label>MoE 融合内核 <small>MegaMoE</small><select data-field="mega_kernel"></select></label>
+<label>八卡月租金 <small>元/8卡·30天，可选</small><input data-field="monthly_rent_8_cards" type="number" min="0" step="any" placeholder="填写后计算 token 成本"></label>
+</section></template><script src="./pages.js"></script><script src="./app.js"></script></body></html>

@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 
 from .chart_axes import tick_label
 from .frontier_plot import comparison_chart
+from .hardware_compare import PLANS, render_comparison
 from .execution_options import EVIDENCE_LABELS, QUANTIZATIONS
 from .optimizer_plot import charts_optimizer
 from .plots import charts
@@ -238,6 +239,8 @@ def render(report):
         labels = {**LABELS, "cost_cny_per_mtoken": "元/百万输出 token"}
     sections = []
     for name, rows in report["tables"].items():
+        if name == PLANS:
+            continue
         if engine == "optimizer" and name == "DeepInfer 官方参照":
             continue  # Rendered beside the curves, with the original conditions and source.
         cols = columns(rows)
@@ -273,7 +276,7 @@ def render(report):
     settings = html.escape(json.dumps(report["config"], ensure_ascii=False, indent=2))
     return f"""<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title>
 <style>*{{box-sizing:border-box}}body{{margin:30px auto;padding:0 20px;max-width:1480px;color:#20252c;background:#fff;font:15px/1.5 'Microsoft YaHei',system-ui,sans-serif}}h1{{font-size:26px;line-height:1.3;border-bottom:3px solid #b9162b;padding-bottom:12px}}h2{{font-size:18px;margin-top:24px}}dl{{display:flex;flex-wrap:wrap;gap:12px}}dl div{{border-left:3px solid #b9162b;padding:2px 14px}}dt{{color:#5a646e;font-size:13px}}dd{{font-size:18px;font-weight:650;margin:2px 0}}.scroll,pre{{overflow:auto}}table{{border-collapse:collapse;min-width:70%;font-variant-numeric:tabular-nums}}th,td{{border-bottom:1px solid #dde1e5;text-align:left;vertical-align:top;padding:7px 12px}}th{{background:#f2f3f5;white-space:nowrap}}td{{min-width:85px}}a{{color:#175b88}}li{{margin:5px 0}}summary{{cursor:pointer;font-weight:600}}pre{{background:#f5f6f7;padding:12px}}@media print{{.scroll{{overflow:visible}}table{{font-size:10px}}}}</style>
-<h1>{title}</h1><dl>{metrics}</dl>{more}{charts_optimizer(report) if report.get("meta", {}).get("engine") == "optimizer" else comparison_chart(report) or charts(report)}{"".join(sections)}<section><h2>依据与适用范围</h2><ul>{notes}</ul></section><details><summary>查看本次输入配置</summary><pre>{settings}</pre></details></html>"""
+<h1>{title}</h1><dl>{metrics}</dl>{more}{charts_optimizer(report) if report.get("meta", {}).get("engine") == "optimizer" else render_comparison(report) or comparison_chart(report) or charts(report)}{"".join(sections)}<section><h2>依据与适用范围</h2><ul>{notes}</ul></section><details><summary>查看本次输入配置</summary><pre>{settings}</pre></details></html>"""
 
 
 def dump_report(report, dest):

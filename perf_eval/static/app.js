@@ -38,7 +38,7 @@ function dirty(){
     $('json').disabled=$('html').disabled=true;
     $('empty').hidden=false;
     $('empty').textContent='输入已更改，运行后显示新结果。';
-    $('optimized-result').hidden=$('report').hidden=true;
+    $('hardware-result').hidden=$('optimized-result').hidden=$('report').hidden=true;
   }
 }
 function fillQuick(config){
@@ -83,8 +83,8 @@ function setResultState(waitMessage){
   last=null;lastHtml='';
   $('json').disabled=$('html').disabled=true;
   $('empty').textContent=waitMessage;$('empty').hidden=false;
-  $('optimized-result').hidden=$('report').hidden=true;
-  $('condition').hidden=true;$('res-title').textContent=mode==='predict'?'性能预测':'评估结果';
+  $('hardware-result').hidden=$('optimized-result').hidden=$('report').hidden=true;
+  $('condition').hidden=true;$('res-title').textContent=mode==='hardware'?'硬件性能与性价比对比':mode==='predict'?'性能预测':'评估结果';
   $('details-slot').replaceChildren();$('full-detail').open=false;
 }
 function setRunning(busy){
@@ -97,24 +97,19 @@ function stageValue(){return document.querySelector('[name=stage]:checked')?.val
 function modelProfile(){
   return metadata.models.find(entry=>entry.value===$('model').value);
 }
-function deviceRecipes(){
-  return metadata.execution.models[$('model').value]?.[$('hardware').value]??metadata.execution.default;
+function deviceRecipes(hardware=$('hardware').value){
+  return metadata.execution.models[$('model').value]?.[hardware]??metadata.execution.default;
 }
 function configureSelect(id,labels,values,preferred){
-  const select=$(id);
+  const select=typeof id==='string'?$(id):id;
   const selection=values.includes(preferred)?preferred:values[0];
   select.replaceChildren(...values.map(value=>new Option(labels[value],value)));
   select.value=selection;
   select.disabled=values.length===1;
 }
 function syncExecution(quant=$('quantization').value,mega=$('mega-kernel').value){
-  const meta=metadata.execution,recipes=deviceRecipes();
-  const cards=$('cards').valueAsNumber;
-  const formats=Object.keys(recipes).filter(key=>!recipes[key].min_cards||cards>=recipes[key].min_cards);
-  configureSelect('quantization',meta.quantization_labels,formats,quant);
-  const recipe=recipes[$('quantization').value];
-  configureSelect('mega-kernel',meta.mega_labels,
-    recipe.mega_kernels.filter(value=>value!=='on'||cards>1),mega);
+  const recipes=deviceRecipes();
+  const recipe=setRecipeOptions(recipes,$('cards').valueAsNumber,$('quantization'),$('mega-kernel'),quant,mega);
   const note=$('execution-note');
   note.replaceChildren(document.createTextNode(recipe.note));
   if(recipe.source){
@@ -122,18 +117,86 @@ function syncExecution(quant=$('quantization').value,mega=$('mega-kernel').value
     a.textContent='量化依据';a.href=recipe.source;a.target='_blank';a.rel='noopener noreferrer';
     note.append(' ',a);
   }
-  $('official-decode').hidden=!recipes.auto.official_decode;
+  $('official-decode').hidden=mode==='hardware'||!recipes.auto.official_decode;
 }
+function setRecipeOptions(recipes,cards,quant,mega,preferredQuant=quant.value,preferredMega=mega.value){
+  const meta=metadata.execution;
+  const formats=Object.keys(recipes).filter(key=>!recipes[key].min_cards||cards>=recipes[key].min_cards);
+  configureSelect(quant,meta.quantization_labels,formats,preferredQuant);
+  const recipe=recipes[quant.value];
+  configureSelect(mega,meta.mega_labels,recipe.mega_kernels.filter(value=>value!=='on'||cards>1),preferredMega);
+  return recipe;
+}
+function planNodes(){return Array.from($('extra-plans').children);}
+const planField=(node,name)=>node.querySelector('[data-field="'+name+'"]');
+function syncPlan(node){
+  setRecipeOptions(deviceRecipes(planField(node,'hardware').value),planField(node,'cards').valueAsNumber,
+    planField(node,'quantization'),planField(node,'mega_kernel'));
+}
+function activeRecipes(){
+  const recipes=[deviceRecipes()[$('quantization').value]];
+  if(mode==='hardware')for(const node of planNodes())
+    recipes.push(deviceRecipes(planField(node,'hardware').value)[planField(node,'quantization').value]);
+  return recipes;
+}
+function labelPlans(){
+  const plans=planNodes();
+  plans.forEach((node,i)=>{
+    node.querySelector('h3').textContent='硬件方案 '+(i+2);
+    const remove=node.querySelector('[data-remove]');
+    remove.disabled=plans.length===1;
+    remove.setAttribute('aria-label','移除硬件方案 '+(i+2));
+  });
+  $('add-plan').disabled=plans.length>=31;
+}
+function addPlan(){
+  const plans=planNodes();
+  if(plans.length>=31)return;
+  const node=$('hardware-plan-template').content.firstElementChild.cloneNode(true);
+  const hardware=planField(node,'hardware');
+  hardware.replaceChildren(...metadata.hardware.map(option));
+  const used=new Set([$('hardware').value,...plans.map(n=>planField(n,'hardware').value)]);
+  const keepPrefix=stageValue()==='decode'&&$('shared-prefix').valueAsNumber>0;
+  const preferred=keepPrefix?['950DT','GB200','GB300']:['910B','H20','GB200'];
+  const choices=[...preferred,...metadata.hardware.map(e=>e.value)];
+  hardware.value=choices.find(h=>!used.has(h))??$('hardware').value;
+  planField(node,'cards').value=$('cards').value;
+  $('extra-plans').append(node);syncPlan(node);labelPlans();
+  node.addEventListener('change',e=>{
+    if(e.target===hardware)planField(node,'monthly_rent_8_cards').value='';
+    syncPlan(node);syncDraft();
+  });
+  planField(node,'cards').addEventListener('input',()=>{syncPlan(node);syncBatchDefaults();syncDraft();});
+  node.querySelector('[data-remove]').onclick=()=>{
+    node.remove();labelPlans();syncBatchDefaults();syncDraft();dirty();
+  };
+}
+function comparisonConfigs(base){
+  return [base,...planNodes().map(node=>{
+    const price=planField(node,'monthly_rent_8_cards');
+    return {...base,hardware:planField(node,'hardware').value,cards:planField(node,'cards').valueAsNumber,
+      quantization:planField(node,'quantization').value,mega_kernel:planField(node,'mega_kernel').value,
+      monthly_rent_8_cards:price.value===''?null:price.valueAsNumber};
+  })];
+}
+function syncModeForm(){
+  const compare=mode==='hardware';
+  $('hardware-plans').hidden=$('hardware-plans').disabled=$('plan-one-title').hidden=!compare;
+  $('predict').firstChild.textContent=compare?'运行硬件对比 ':'搜索最优切分并预测 ';
+  if(!metadata)return;
+  if(compare&&!planNodes().length)addPlan();
+  planNodes().forEach(syncPlan);syncExecution();syncBatchDefaults();syncDraft();
+}
+$('add-plan').onclick=()=>{addPlan();syncBatchDefaults();syncDraft();dirty();};
 function availableStrategies(){
   const supported=modelProfile()?.speculations;
-  const runtime=deviceRecipes()[$('quantization').value]?.speculations;
+  const recipes=activeRecipes();
   return metadata.speculations.filter(entry=>(!supported||supported.includes(entry.value))&&
-    (!runtime||runtime.includes(entry.value)));
+    recipes.every(r=>!r?.speculations||r.speculations.includes(entry.value)));
 }
 function syncSharedPrefix(){
   const field=$('shared-prefix'),group=$('shared-prefix-field');
-  const recipe=deviceRecipes()[$('quantization').value];
-  group.hidden=stageValue()!=='decode'||!recipe?.shared_prefix;
+  group.hidden=stageValue()!=='decode'||!activeRecipes().every(r=>r?.shared_prefix);
   field.disabled=group.hidden;field.required=!group.hidden;
   if(group.hidden)field.value='0';
   const context=$('context').valueAsNumber;
@@ -217,10 +280,11 @@ function defaults(){
   syncDraft();
 }
 function syncBatchDefaults(){
-  const cards=$('cards').valueAsNumber;
-  if(!useDefaultBatches||!Number.isSafeInteger(cards)||cards<1)return;
+  const counts=[$('cards').valueAsNumber];
+  if(mode==='hardware')counts.push(...planNodes().map(n=>planField(n,'cards').valueAsNumber));
+  if(!useDefaultBatches||counts.some(cards=>!Number.isSafeInteger(cards)||cards<1))return;
   // The built-in loads are powers of two. Keep the ones that yield whole requests.
-  $('batches').value=metadata.defaults.batches.filter(b=>Number.isInteger(b*cards)).join(', ');
+  $('batches').value=metadata.defaults.batches.filter(b=>counts.every(cards=>Number.isInteger(b*cards))).join(', ');
 }
 function configFromForm(){
   const chunks=$('batches').value.trim().split(/[,，;；\s]+/);
@@ -330,7 +394,10 @@ async function run(){
   setRunning(true);status(mode==='predict'?'正在比较各 batch 的并行切分…':'正在计算…');
   try{
     let bodyText,route='/api/run';
-    if(mode==='predict'){
+    if(mode==='hardware'){
+      const cfg=configFromForm();key=cfg.model+'-'+cfg.stage+'-hardware-comparison';
+      route='/api/compare';bodyText=JSON.stringify(comparisonConfigs(cfg));
+    }else if(mode==='predict'){
       const cfg=configFromForm();key=cfg.model+'-'+cfg.hardware+'-'+cfg.stage;bodyText=JSON.stringify(cfg);
     }else{
       const other=presets.find(p=>p.id===$('second').value);
@@ -340,9 +407,15 @@ async function run(){
     const out=await requestAPI(route,bodyText);if(seq!==runningId||rev!==revision||mode!==which)return;
     $('details-slot').replaceChildren();$('full-detail').open=false;
     if(which==='predict')showPerformance(out.report,out.html);
-    else{$('report').srcdoc=out.html;$('report').hidden=false;$('empty').hidden=true;}
+    else if(which==='hardware'){
+      const view=new DOMParser().parseFromString(out.html,'text/html').querySelector('[data-hardware-comparison]');
+      if(!view)throw Error('请检查各组的评估条件与单卡 batch 是否一致。');
+      $('hardware-result').replaceChildren(document.importNode(view,true));
+      $('hardware-result').hidden=false;$('empty').hidden=true;
+      $('res-title').textContent=out.report.title;
+    }else{$('report').srcdoc=out.html;$('report').hidden=false;$('empty').hidden=true;}
     last=out.report;lastHtml=out.html;$('json').disabled=$('html').disabled=false;
-    status(which==='predict'?'预测完成。':'已完成。');
+    status(which==='hardware'?'硬件对比完成。':which==='predict'?'预测完成。':'已完成。');
   }catch(e){
     if(seq===runningId&&rev===revision){status(e.message,true);if(!last){$('empty').textContent='请检查预测条件并重新运行。';$('empty').hidden=false;}}
   }finally{if(seq===runningId)setRunning(false);}
@@ -356,11 +429,11 @@ $('full-detail').ontoggle=()=>{
 async function openMode(next){
   if(mode===next)return;
   mode=next;runningId++;revision++;setRunning(false);status('');
-  const predict=next==='predict';
-  $('prediction-form').hidden=!predict;$('history-form').hidden=predict;
-  $('tab-predict').setAttribute('aria-pressed',String(predict));$('tab-history').setAttribute('aria-pressed',String(!predict));
-  setResultState(predict?'正在搜索切分并计算性能…':'正在载入历史场景…');
-  if(predict){if(metadata)await run();return;}
+  const prediction=next!=='history';
+  $('prediction-form').hidden=!prediction;$('history-form').hidden=prediction;
+  for(const name of ['predict','hardware','history'])$('tab-'+name).setAttribute('aria-pressed',String(next===name));
+  setResultState(prediction?'正在搜索切分并计算性能…':'正在载入历史场景…');
+  if(prediction){syncModeForm();if(metadata)await run();return;}
   try{
     if(!presets.length){
       presets=(await requestAPI('/api/examples')).filter(p=>p.config.kind!=='optimizer');
@@ -377,7 +450,11 @@ $('config-inputs').addEventListener('input',dirty);
 $('cards').addEventListener('input',()=>{syncBatchDefaults();syncExecution();syncDraft();});
 $('batches').addEventListener('input',()=>{useDefaultBatches=false;});
 for(const id of ['model','hardware','quantization']){
-  $(id).addEventListener('change',()=>{syncExecution();syncDraft();});
+  $(id).addEventListener('change',()=>{
+    if(mode==='hardware'&&id==='hardware')$('rent-8card').value='';
+    if(id==='model')planNodes().forEach(syncPlan);
+    syncExecution();syncDraft();
+  });
 }
 $('acceptance-mode').addEventListener('change',syncDraft);
 $('official-decode').onclick=()=>{
@@ -396,8 +473,8 @@ $('stage').addEventListener('change',syncDraft);
 $('speculation').addEventListener('change',()=>{strategyByModel.set($('model').value,$('speculation').value);syncDraft();});
 $('draft-steps').addEventListener('input',syncContext);
 $('context').addEventListener('input',syncSharedPrefix);
-$('reset-input').onclick=()=>{defaults();revision++;if(requested){runningId++;setRunning(false);}run();};
-$('tab-predict').onclick=()=>openMode('predict');$('tab-history').onclick=()=>openMode('history');
+$('reset-input').onclick=()=>{$('extra-plans').replaceChildren();defaults();syncModeForm();revision++;if(requested){runningId++;setRunning(false);}run();};
+$('tab-hardware').onclick=()=>openMode('hardware');$('tab-predict').onclick=()=>openMode('predict');$('tab-history').onclick=()=>openMode('history');
 $('run').onclick=run;$('preset').onchange=choose;
 (async()=>{try{
   metadata=await requestAPI('/api/optimizer');
@@ -410,5 +487,6 @@ $('run').onclick=run;$('preset').onchange=choose;
     lab.append(r,span);$('stage').append(lab);
   }
   defaults();$('config-inputs').disabled=$('reset-input').disabled=false;
-  if(mode==='predict'){setRunning(false);setResultState('正在搜索切分并计算性能…');await run();}
+  if(mode==='predict'&&new URLSearchParams(location.search).get('view')==='hardware'){await openMode('hardware');return;}
+  if(mode!=='history'){syncModeForm();setRunning(false);setResultState('正在搜索切分并计算性能…');await run();}
 }catch(e){status(e.message,true);$('empty').textContent='预测参数加载失败，请刷新重试。';}})();
